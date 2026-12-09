@@ -394,6 +394,8 @@ chore(deps): Bump version to 1.0.0
 
 ### Pull Request Process
 
+Before opening a PR, score the change with [docs/QC_RUBRIC.md](docs/QC_RUBRIC.md) and paste the filled scorecard into the PR description.
+
 1. **Create Pull Request**
    - Use clear, descriptive title
    - Reference related issues: `Fixes #123`
