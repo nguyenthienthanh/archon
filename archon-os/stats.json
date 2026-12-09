@@ -1,6 +1,6 @@
 {
   "version": "4.0.0-alpha.6",
-  "generated": "2026-11-18T23:41:09Z",
+  "generated": "2026-12-09T15:30:13Z",
   "components": {
     "agents": 15,
     "skills": { "total": 45, "autoInvoke": 10 },
