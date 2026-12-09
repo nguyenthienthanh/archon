@@ -226,7 +226,12 @@ list_handoffs() {
     for f in "${HANDOFF_DIR}"/handoff-*.md; do
         if [ -f "$f" ]; then
             local id=$(basename "$f" | sed 's/handoff-//' | sed 's/.md//')
-            local created=$(stat -f "%Sm" -t "%Y-%m-%d %H:%M" "$f" 2>/dev/null || stat -c "%y" "$f" 2>/dev/null | cut -d'.' -f1)
+            # GNU first: on GNU `stat -f` is "filesystem status", which prints a
+            # block for "$f" on stdout and exits 1, so a BSD-first chain shows
+            # that garbage before the date. BSD stat has no -c and fails silently.
+            local created
+            created=$(stat -c "%y" "$f" 2>/dev/null | cut -c1-16)
+            [ -n "$created" ] || created=$(stat -f "%Sm" -t "%Y-%m-%d %H:%M" "$f" 2>/dev/null || true)
             echo "  - $id (created: $created)"
         fi
     done

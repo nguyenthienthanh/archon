@@ -1,20 +1,8 @@
 ---
 name: scalable-thinking
-description: "Design for scale while keeping implementation simple (KISS)."
-autoInvoke: false
-priority: high
-triggers:
-  - "architecture"
-  - "API design"
-  - "data modeling"
-  - "database schema"
+description: "Designs for scale while keeping the implementation simple (KISS). Use when making architecture, API design, data-modelling or database-schema decisions."
 user-invocable: false
 ---
-
-> **AI-consumed reference.** Optimized for Claude to read during execution.
-> Human-readable explanation: see [docs/architecture/HIERARCHICAL_PLANNING.md](../../../docs/architecture/HIERARCHICAL_PLANNING.md)
-> or [docs/getting-started/](../../../docs/getting-started/) depending on topic.
-
 
 # Skill: Scalable Thinking
 

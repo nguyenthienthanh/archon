@@ -1,24 +1,10 @@
 ---
 name: git
-description: "Token-efficient git operations with security scanning and auto-split commits, plus auto-creating git worktrees to isolate workflow changes — merge on success, discard on failure."
-autoInvoke: false
-priority: high
+description: "Git operations with secret scanning, auto-split commits and isolated worktrees. Use when asked to commit, push, open a PR, or run a change in an isolated branch or worktree."
 model: haiku
-triggers:
-  - "commit"
-  - "push"
-  - "create PR"
-  - "workflow:start"
-  - "worktree"
-  - "isolated branch"
 allowed-tools: Bash, Read, Write
 user-invocable: false
 ---
-
-> **AI-consumed reference.** Optimized for Claude to read during execution.
-> Human-readable explanation: see [docs/architecture/HIERARCHICAL_PLANNING.md](../../../docs/architecture/HIERARCHICAL_PLANNING.md)
-> or [docs/getting-started/](../../../docs/getting-started/) depending on topic.
-
 
 # Git
 

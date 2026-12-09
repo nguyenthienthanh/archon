@@ -7,7 +7,7 @@
 ---
 
 <!-- ARCHON OS:START - Do not edit this section manually -->
-<!-- This section is auto-updated by project:regen -->
+<!-- This section is auto-updated by /project regen -->
 
 ## Load Archon OS Plugin
 
@@ -63,7 +63,7 @@ context_files[4]{file,purpose}:
 ---
 
 <!-- USER-CUSTOM:START - Add your project-specific rules below -->
-<!-- This section is preserved during project:regen -->
+<!-- This section is preserved during /project regen -->
 
 ## Project Rules
 

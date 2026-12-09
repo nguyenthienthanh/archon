@@ -5,7 +5,12 @@
  * Reminds: TDD principles, current phase, approval gates
  * Lightweight: ~50 tokens max
  *
- * @version 1.1.0
+ * The reminder is injected into the MODEL's context
+ * (hookSpecificOutput.additionalContext). It used to go to stderr with exit 0,
+ * which Claude Code shows to nobody outside debug mode — so nothing was
+ * injected at all.
+ *
+ * @version 1.2.0
  */
 
 const { readSessionState } = require('./lib/config-utils.cjs');
@@ -55,7 +60,9 @@ function main() {
 
   // Output reminders
   if (reminders.length > 0) {
-    console.error(`\n💡 ${reminders.join(' | ')}\n`);
+    console.log(JSON.stringify({
+      hookSpecificOutput: { hookEventName: 'UserPromptSubmit', additionalContext: `💡 ${reminders.join(' | ')}` },
+    }));
   }
 }
 

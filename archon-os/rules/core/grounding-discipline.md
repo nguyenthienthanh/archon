@@ -1,7 +1,3 @@
-> **AI-consumed reference.** Optimized for Claude to read during execution.
-> Human-readable explanation: see [docs/architecture/HIERARCHICAL_PLANNING.md](../../../docs/architecture/HIERARCHICAL_PLANNING.md)
-> or [docs/getting-started/](../../../docs/getting-started/) depending on topic.
-
 # Rule: Grounding Discipline
 
 **Priority:** Critical
@@ -80,4 +76,3 @@ The grounding check itself is binary (grounded or not). Tools layered on top of 
 - **Command:** `/archon-os:trace` — surfaces ungrounded claims
 - **Rule:** `rules/core/no-assumption.md` — same spirit; ask when uncertain
 - **Rule:** `rules/core/verification.md` — verify before claiming success
-- **Spec:** `docs/specs/ARCHON_V3.7.0_TECH_SPEC.md` §11.1

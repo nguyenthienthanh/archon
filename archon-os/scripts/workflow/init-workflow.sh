@@ -6,6 +6,9 @@
 
 set -euo pipefail
 
+# archon_plugin_version — reads plugin.json, the single source of the version.
+. "$(dirname "${BASH_SOURCE[0]}")/../lib/plugin-version.sh"
+
 CLAUDE_DIR="."
 LOGS_DIR="${CLAUDE_DIR}/logs"
 WORKFLOWS_DIR="${LOGS_DIR}/workflows"
@@ -239,7 +242,7 @@ ${additional_context}
 
 - **Project Root:** $(pwd)
 - **User:** ${USER}
-- **Archon OS Version:** 4.0.0
+- **Archon OS Version:** $(archon_plugin_version || echo unknown)
 
 ## Directory Structure
 
@@ -323,7 +326,10 @@ detect_agents() {
     fi
 
     # Always add orchestrator and context manager
-    agents=("pm-operations-orchestrator" "project-context-manager" "${agents[@]}")
+    # ${a[@]+"${a[@]}"}: under `set -u`, bash < 4.4 (macOS /bin/bash 3.2) treats
+    # "${a[@]}" of an EMPTY array as unbound. A task matching no keyword above
+    # left `agents` empty and killed the whole init with "agents[@]: unbound variable".
+    agents=("pm-operations-orchestrator" "project-context-manager" ${agents[@]+"${agents[@]}"})
 
     # Remove duplicates
     echo "${agents[@]}" | tr ' ' '\n' | sort -u | tr '\n' ' '

@@ -1,5 +1,5 @@
 ---
-last_aligned_with: v4.0.0-alpha.6
+last_aligned_with: v4.0.0-alpha.7
 status: current
 audience: active-user
 ---
@@ -99,8 +99,8 @@ Override manually: `Use only frontend for this task`
 
 ### Skill not triggering
 
-1. Is it `autoInvoke: true`? (Only 8 skills auto-invoke)
-2. Does your message contain trigger keywords?
+1. Skills are picked from their `description` ("what it does. Use when …") — there is no auto-invoke flag.
+2. Does your message match that description's "Use when" clause?
 3. Force invoke: directly reference the skill name
 
 ### MCP server not connecting
@@ -157,7 +157,7 @@ rm -rf .claude/cache/ .claude/logs/workflows/
 **Hard reset** (fresh start):
 ```bash
 rm -rf .claude/
-project:init
+/project init
 ```
 
 ---

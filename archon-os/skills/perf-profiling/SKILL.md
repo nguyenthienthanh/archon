@@ -1,16 +1,10 @@
 ---
 name: perf-profiling
-description: "Systematic performance profiling and optimization across frontend (Core Web Vitals, code splitting, lazy loading), backend (N+1 queries, async), and database (EXPLAIN ANALYZE, indexing) layers. Use when the user reports slow code, latency, memory leaks, needs to benchmark, or wants to speed up an application. Measure first, optimize second. Applies Pareto principle — find the 20% of code causing 80% of slowness, fix that, not the rest."
-when_to_use: "slow, slow code, performance, performance bottleneck, profile, benchmark, optimize speed, latency, memory leak, cpu usage, bottleneck, pareto, flamegraph, p95, p99, SLO, core web vitals, N+1 query, code splitting, lazy loading"
+description: "Measure-first performance work across frontend, backend and database. Use when code is slow, latency or memory is a problem, or the user wants to profile, benchmark or optimise speed."
 allowed-tools: Read, Grep, Glob, Bash
 effort: high
 user-invocable: false
 ---
-
-> **AI-consumed reference.** Optimized for Claude to read during execution.
-> Human-readable explanation: see [docs/architecture/HIERARCHICAL_PLANNING.md](../../../docs/architecture/HIERARCHICAL_PLANNING.md)
-> or [docs/getting-started/](../../../docs/getting-started/) depending on topic.
-
 
 # Performance Profiling
 

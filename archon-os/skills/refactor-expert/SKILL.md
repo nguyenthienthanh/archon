@@ -1,21 +1,8 @@
 ---
 name: refactor-expert
-description: "Guide safe, incremental refactoring that improves code quality without changing behavior."
-autoInvoke: false
-priority: medium
-triggers:
-  - "refactor"
-  - "code cleanup"
-  - "improve code"
-  - "refactor:analyze"
-  - "refactor:plan"
+description: "Guides safe, incremental refactoring that keeps behaviour unchanged. Use when asked to refactor, clean up or restructure code, or to analyse and plan a refactor."
 user-invocable: false
 ---
-
-> **AI-consumed reference.** Optimized for Claude to read during execution.
-> Human-readable explanation: see [docs/architecture/HIERARCHICAL_PLANNING.md](../../../docs/architecture/HIERARCHICAL_PLANNING.md)
-> or [docs/getting-started/](../../../docs/getting-started/) depending on topic.
-
 
 # Skill: Refactor Expert
 
@@ -27,12 +14,12 @@ Safe, incremental refactoring. Improve quality without changing behavior.
 
 | Command | Output |
 |---------|--------|
-| `refactor:analyze <file>` | `.claude/logs/refactors/{target}-analysis.md` |
-| `refactor:plan <file>` | `.claude/logs/refactors/{target}-plan.md` |
-| `refactor:docs <file>` | Analysis + Plan + Summary |
-| `refactor:quick <file>` | Skip approvals |
-| `refactor:performance <file>` | Performance-focused |
-| `refactor:structure <file>` | Structure-focused |
+| `/run refactor <file> — analysis only` | `.claude/logs/refactors/{target}-analysis.md` |
+| `/run refactor <file> — plan only` | `.claude/logs/refactors/{target}-plan.md` |
+| `/run refactor <file> — docs only` | Analysis + Plan + Summary |
+| `/run just do: refactor <file>` | Skip approvals |
+| `/run refactor <file> for performance` | Performance-focused |
+| `/run refactor <file> for structure` | Structure-focused |
 
 ---
 

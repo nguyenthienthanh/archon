@@ -1,16 +1,10 @@
 ---
 name: failure-classifier
-description: "Classifies execution failures into F1-F5 (transient/local-logic/local-design/story-level/architectural). Outputs JSON with class, confidence, evidence, and recommended action. Deterministic rule-based classifier; no LLM call."
-when_to_use: "When post-execute-update-node hook detects a task failure, before master-planner makes a retry/replan decision"
+description: "Classifies a task failure as F1–F5 (transient to architectural) with evidence and a recommended action; rule-based, no model call. Use when a plan task fails, before retry or replan."
 allowed-tools: Read, Grep, Glob, Bash
 effort: low
 user-invocable: false
 ---
-
-> **AI-consumed reference.** Optimized for Claude to read during execution.
-> Human-readable explanation: see [docs/architecture/HIERARCHICAL_PLANNING.md](../../../docs/architecture/HIERARCHICAL_PLANNING.md)
-> or [docs/getting-started/](../../../docs/getting-started/) depending on topic.
-
 
 # Failure Classifier
 

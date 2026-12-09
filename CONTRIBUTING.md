@@ -206,7 +206,7 @@ The sync script updates (the authoritative list is `MD_FILES` / `JSON_FILES` /
 - `docs/reference/CHANGELOG.md` — add release notes
 
 > Version footers were removed from the component READMEs in v2.1.0+, so there
-> is nothing to bump in `agents/README.md`, `skills/README.md` and friends.
+> is nothing to bump in `docs/agents-reference/README.md`, `skills/README.md` and friends.
 
 ---
 
@@ -279,13 +279,13 @@ When adding features:
 
 # 2. Project initialization
 cd ~/test-project
-project:init
+/project init
 
 # 3. Workflow execution
-workflow:start "Test feature"
+/run implement a test feature
 
-# 4. Agent activation
-agent:list
+# 4. Agent roster
+/archon agents
 
 # 5. MCP integrations (if applicable)
 mcp:status

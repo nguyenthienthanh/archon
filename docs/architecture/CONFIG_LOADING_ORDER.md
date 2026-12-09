@@ -97,7 +97,7 @@ team:
 - ✅ Team members
 - ✅ Workflow customization
 
-**Created by:** `project:init` command
+**Created by:** `/project init` command
 
 **Documentation:** `project-contexts/template/project-config.yaml`
 

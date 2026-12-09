@@ -113,7 +113,7 @@ When working as a teammate, mobile claims:
 
 ---
 
-**Full Reference:** `agents/reference/mobile-patterns.md` (load on-demand when deep expertise needed)
+**Full Reference:** `docs/agents-reference/mobile-patterns.md` (load on-demand when deep expertise needed)
 
 ---
 

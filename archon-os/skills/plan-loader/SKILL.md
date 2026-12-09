@@ -1,8 +1,6 @@
 ---
 name: plan-loader
-description: "Loads minimum hierarchical plan context (.claude/plans/) for current execution focus. Auto-invokes every session when plans exist. Stays under 800 always-loaded tokens regardless of plan tree size."
-autoInvoke: true
-when_to_use: "Every Claude turn when .claude/plans/ exists in project; loads mission + active node + ancestors only"
+description: "Loads the minimum plan context — mission, active node and its ancestors, under 800 tokens whatever the tree size. Use when working in a project that has a .claude/plans/ tree."
 allowed-tools: Read, Glob, Bash
 effort: low
 user-invocable: false

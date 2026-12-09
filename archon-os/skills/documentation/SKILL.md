@@ -1,19 +1,8 @@
 ---
 name: documentation
-description: "Create Runbooks for operational documentation. For ADRs, tech specs, requirements, LLD and technical analysis use the tech-writing skill instead."
-autoInvoke: false
-priority: medium
-triggers:
-  - "ADR"
-  - "runbook"
-  - "architecture decision"
+description: "Writes operational runbooks. Use when asked for a runbook or on-call procedure; for ADRs, specs, requirements, LLD or technical analysis use the tech-writing skill instead."
 user-invocable: false
 ---
-
-> **AI-consumed reference.** Optimized for Claude to read during execution.
-> Human-readable explanation: see [docs/architecture/HIERARCHICAL_PLANNING.md](../../../docs/architecture/HIERARCHICAL_PLANNING.md)
-> or [docs/getting-started/](../../../docs/getting-started/) depending on topic.
-
 
 # Documentation (ADR & Runbook)
 

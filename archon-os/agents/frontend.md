@@ -111,7 +111,7 @@ Consolidated: `web-expert.md` (frontend patterns), `ui-designer.md` (design syst
 
 ---
 
-**Full Reference:** `agents/reference/frontend-patterns.md` (load on-demand when deep expertise needed)
+**Full Reference:** `docs/agents-reference/frontend-patterns.md` (load on-demand when deep expertise needed)
 
 ---
 

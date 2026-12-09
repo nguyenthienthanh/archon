@@ -16,18 +16,18 @@ hook_types[2]{type,format,execution}:
 
 ```toon
 modes[4]{mode,command,when,phases}:
-  Full workflow,workflow:start,New features + complex bugs + architecture + production code,All 5 phases + 2 gates
-  Quick fix,bugfix:quick,Simple bugs with clear cause,Grouped phases — 1 gate
-  Refactor,refactor,Code cleanup + improvements,Analysis → plan → test → refactor → verify
-  Planning only,planning,Think through task without implementing,Creates plan — no code
+  Full workflow,/run <feature task>,New features + complex bugs + architecture + production code,All 5 phases + 2 gates
+  Quick fix,/run fix <bug>,Simple bugs with clear cause,Investigate → test RED → fix GREEN → verify
+  Refactor,/run refactor <target>,Code cleanup + improvements,Analysis → plan → test → refactor → verify
+  Planning only,/archon-os:research <topic>,Think through task without implementing,Creates plan — no code
 ```
 
 ## Mode Auto-Selection
 
 ```toon
 routing[3]{trigger,mode,reason}:
-  Typo/config/simple,bugfix:quick or direct edit,Minimal overhead
-  Feature/bugfix/standard,workflow:start or bugfix:quick,Structured TDD
+  Typo/config/simple,direct edit (no run),Minimal overhead
+  Feature/bugfix/standard,/run — standard flow,Structured TDD
   Multi-file architecture,Full 5-phase + collaborative planning,Maximum rigor
 ```
 

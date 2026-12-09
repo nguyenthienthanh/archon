@@ -1,19 +1,8 @@
 ---
 name: migration-helper
-description: "Guide safe database and code migrations with zero-downtime strategies."
-autoInvoke: false
-priority: medium
-triggers:
-  - "database migration"
-  - "code migration"
-  - "zero-downtime"
+description: "Guides database and code migrations with zero-downtime strategies. Use when planning or running a schema change, a data backfill, or a library or framework migration."
 user-invocable: false
 ---
-
-> **AI-consumed reference.** Optimized for Claude to read during execution.
-> Human-readable explanation: see [docs/architecture/HIERARCHICAL_PLANNING.md](../../../docs/architecture/HIERARCHICAL_PLANNING.md)
-> or [docs/getting-started/](../../../docs/getting-started/) depending on topic.
-
 
 # Skill: Migration Helper
 

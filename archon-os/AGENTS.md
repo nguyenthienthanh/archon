@@ -1,6 +1,6 @@
 # Archon OS — Planning-First AI Engineering Operating System
 
-**System:** Archon OS v4.0.0-alpha.6 | **Format:** [TOON](https://github.com/toon-format/toon)
+**System:** Archon OS v4.0.0-alpha.7 | **Format:** [TOON](https://github.com/toon-format/toon)
 **Philosophy:** Claude is the **Kernel** — orchestrates, verifies, and schedules. 15 specialized agent processes, 5-phase TDD scheduler, TOON-compressed state, multi-session memory, and deterministic safety gates.
 
 ---
@@ -11,7 +11,7 @@
 os_map[5]{concept,implementation}:
   Kernel,Claude + orchestrator rules
   Processes,15 agents (PID + state + token budget in agents/)
-  RAM,Context window (3-tier: KERNEL 3K, STACK 4K, HEAP 8K)
+  RAM,Context window (segments KERNEL / INDEX / STACK / HEAP — budgets in docs/os-architecture.md)
   Scheduler,5-phase TDD workflow (RED → GREEN → REFACTOR)
   Drivers,6 MCP servers (context7, playwright, vitest, firebase, figma, slack)
 ```
@@ -39,7 +39,7 @@ rules[9]{rule,detail}:
   TDD mandatory,"RED (failing test) → GREEN (minimal fix) → REFACTOR (rules/core/tdd-workflow.md)"
   Lazy load,"AGENTS.md on start — all domain rules and skills loaded strictly on demand"
   Passive 12-factor env,"Cascade: process.env → .env.local → .env → .envrc (never eval/source shell files)"
-  One agent at a time,"Save state before switching agent processes"
+  One writer at a time,"One agent owns the working tree; save state before switching. Read-only scouts/reviewers and opt-in Team mode may run in parallel (rules/core/execution-rules.md)"
   TOON for data,"Run state + handoffs + MCP responses use Token-Optimized Object Notation"
   Prompt cache first,"Static instructions at top; never inject dynamic timestamps into system headers"
   Write after verify,"Zero state or code updates until verified against actual files"
@@ -59,17 +59,21 @@ phases[5]{phase,name,gate,token_budget}:
 ```
 
 ```toon
-routing[3]{level,approach,criteria}:
-  Quick,Direct edit (no run),Single-file typo / rename / doc fix
-  Standard,Inline single-agent run,1-3 files with clear root cause
-  Deep,Full 5-phase TDD + Socratic discovery,Multi-file / architectural / schema / security
+routing[5]{level,approach,state}:
+  Question,Answer directly,none
+  Quick,Direct edit (no run),none
+  Standard,Inline single-agent run,run-state.json
+  Deep,Full 5-phase TDD + Socratic discovery,run state + phase deliverables
+  Project,/archon-os:plan first,plan tree
 ```
+
+Size criteria (file counts, signals) live in one place per surface: `commands/run.md` §1 for `/run`, `skills/agent-detector/SKILL.md` for everything else — same thresholds.
 
 ---
 
 ## 🤖 Process Table (15 Specialized Agents)
 
-*Selection handled by `skills/agent-detector/SKILL.md` (priority highest, Haiku/Flash).*
+*Selection handled by `skills/agent-detector/SKILL.md`.*
 
 **Dispatch is flat: three roles, no departments** (`rules/workflow/three-role-dispatch.md`, 2026-10-29).
 
@@ -110,20 +114,20 @@ agents[15]{pid,name,domain,tools}:
 
 ```toon
 commands[14]{cmd,purpose}:
-  /run,"Universal execution entrypoint: <task> with auto-detected intent (5-phase TDD)"
+  /run,"Universal entrypoint: sizes the request first — questions and quick edits are done directly, larger tasks get the matching flow (up to 5-phase TDD)"
   /check,"Code quality, security SAST, performance profiling, coverage audit"
   /design,"API endpoints, database schema, tech spec, architecture documentation"
   /project,"Detect stack, refresh context snapshots, env inspection, settings sync"
-  /archon,"System status, agent roster, prompt metrics, learning loop (/archon alias supported)"
+  /archon,"System status, agent roster, prompt metrics, learning loop (/af alias supported)"
   /help,"Interactive plugin documentation and routing guide"
-  /archon:research,"Plan-only research: clarify until clear → scouts → plan → independent verify → artifact. Writes no code (hook-enforced)"
-  /archon:plan,"Hierarchical planning engine: plan/expand/next/replan/promote/archive/status/undo"
-  /archon:heal,"Self-healing diagnostic: propose safe patches for F2/F3 failures"
-  /archon:mcp,"MCP rate limit monitoring, per-agent access control, sanitized audit"
-  /archon:dashboard,"Terminal dashboard for active runs, plans, and metrics"
-  /archon:extend,"Project-level extension authoring (skills/rules/commands in .claude/)"
-  /archon:reset-session,"Distill active epic into permanent memory and prepare fresh session"
-  /archon:preflight,"Tier 1 bash safety linters (path safety, secret patterns, command allowlist)"
+  /archon-os:research,"Plan-only research: clarify until clear → scouts → plan → independent verify → artifact. Writes no code (hook-enforced)"
+  /archon-os:plan,"Hierarchical planning engine: plan/expand/next/replan/promote/archive/status/undo"
+  /archon-os:heal,"Self-healing diagnostic: propose safe patches for F2/F3 failures"
+  /archon-os:mcp,"MCP rate limit monitoring, per-agent access control, sanitized audit"
+  /archon-os:dashboard,"Terminal dashboard for active runs, plans, and metrics"
+  /archon-os:extend,"Project-level extension authoring (skills/rules/commands in .claude/)"
+  /archon-os:reset-session,"Distill active epic into permanent memory and prepare fresh session"
+  /archon-os:preflight,"Tier 1 bash safety linters (path safety, secret patterns, command allowlist)"
 ```
 
 ---
@@ -131,7 +135,7 @@ commands[14]{cmd,purpose}:
 ## 📚 Core Rule Paths (Indexed — Loaded Strictly on Demand)
 
 ```toon
-core_paths[12]{topic,path}:
+core_paths[13]{topic,path}:
   TDD discipline,rules/core/tdd-workflow.md
   Approval gates,rules/core/approval-gates.md
   Execution rules,rules/core/execution-rules.md
@@ -140,6 +144,7 @@ core_paths[12]{topic,path}:
   Prompt caching,rules/core/prompt-caching.md
   Model quota routing,rules/core/small-to-large-routing.md
   Code quality,rules/core/code-quality.md
+  Naming conventions,rules/core/naming-conventions.md
   Simplicity (YAGNI/KISS),rules/core/simplicity-over-complexity.md
   Verification rule,rules/core/verification.md
   Passive env loading,rules/core/env-loading.md
@@ -156,9 +161,9 @@ core_paths[12]{topic,path}:
 resources[8]{name,location}:
   Agents (15),agents/
   Commands (26),commands/
-  Rules (73),rules/{core|agent|workflow}/
+  Rules (69),rules/{core|agent|workflow}/
   Skills (45),skills/
-  Hooks (54),hooks/
+  Hooks (52),hooks/
   MCP (6),.mcp.json
   AI References,docs/
   Human Docs,docs/README.md
@@ -166,4 +171,4 @@ resources[8]{name,location}:
 
 ---
 
-**Version:** 4.0.0-alpha.6 | **Single Source of Truth:** `archon-os/AGENTS.md`
+**Version:** 4.0.0-alpha.7 | **Single Source of Truth:** `archon-os/AGENTS.md`

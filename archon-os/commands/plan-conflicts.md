@@ -1,3 +1,8 @@
+---
+description: List, show, resolve or check plan-tree conflicts (alias of /archon-os:plan conflicts).
+argument-hint: "<list|show|resolve|history|check> [args]"
+---
+
 # /archon-os:plan-conflicts
 
 **Inspect, resolve, audit plan-tree conflicts.** Alias for `/archon-os:plan conflicts <sub>` (v3.7.2+).
@@ -20,7 +25,7 @@
 ## Delegation
 
 ```bash
-bash archon-os/scripts/plans/conflicts-scan.sh <list|show|resolve|history|check> [args...]
+bash "${CLAUDE_PLUGIN_ROOT}"/scripts/plans/conflicts-scan.sh <list|show|resolve|history|check> [args...]
 ```
 
 The script:
@@ -28,8 +33,8 @@ The script:
 - **show** — prints every record matching `conflict_id`.
 - **resolve** — appends a new record with the user's choice + writes `history.jsonl event=conflicts.resolve`. Validates choice against the allowed set.
 - **history** — dumps `conflicts.jsonl` raw.
-- **check** — runs the `conflict-detector` skill for on-demand L1+L2 detection (Tier-1 per Tech Spec §21); the `pre-dispatch-conflict-check.cjs` hook performs the same automatically before each dispatch.
+- **check** — runs the `conflict-detector` skill for on-demand L1+L2 detection (Tier 1); the `pre-dispatch-conflict-check.cjs` hook performs the same automatically before each dispatch.
 
-Full per-choice mutation semantics (accept-proposed discards blocker, sequential sets `depends_on`, freeze-both cascades, etc.) are documented in `commands/plan.md` and the Tech Spec §21.5.
+Full per-choice mutation semantics (accept-proposed discards blocker, sequential sets `depends_on`, freeze-both cascades, etc.) are documented in `rules/workflow/conflict-arbitration-policy.md`.
 
 **Deprecation timeline:** soft-deprecated v3.7.2, warning v4.0, removed v5.0.

@@ -122,4 +122,3 @@ Example: a plan says "edit `src/auth.py` to add JWT support". The plan's instruc
 - `rules/core/no-assumption.md` — when plan and file disagree, ASK
 - `rules/core/verification.md` — verify before claiming acceptance pass
 - `skills/plan-loader/SKILL.md` — applies this trust tier on read
-- **Spec source:** `docs/specs/ARCHON_V3.7.0_TECH_SPEC.md` §11.1

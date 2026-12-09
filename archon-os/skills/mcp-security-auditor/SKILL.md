@@ -1,16 +1,10 @@
 ---
 name: mcp-security-auditor
-description: "On-demand audit of MCP usage. Reads the MCP audit log (mcp-audit.jsonl) written by the mcp-call-gate hook, surfaces blocked calls, rate-limit hits, suspicious input patterns. Companion to mcp-call-gate hook (which produces the audit log)."
-when_to_use: "/archon-os:mcp audit, security review, post-incident forensics on MCP calls"
+description: "Audits MCP usage from the audit log: blocked calls, rate-limit hits, suspicious inputs. Use when running /archon-os:mcp audit, a security review, or forensics on MCP calls."
 allowed-tools: Read, Glob, Grep, Bash
 effort: low
 user-invocable: false
 ---
-
-> **AI-consumed reference.** Optimized for Claude to read during execution.
-> Human-readable explanation: see [docs/architecture/HIERARCHICAL_PLANNING.md](../../../docs/architecture/HIERARCHICAL_PLANNING.md)
-> or [docs/getting-started/](../../../docs/getting-started/) depending on topic.
-
 
 # MCP Security Auditor
 
@@ -48,7 +42,7 @@ user-invocable: false
 {"ts":"2026-05-07T...","agent":"frontend","mcp":"figma","method":"download_image","input":{"url":"..."},"success":true,"rate_limit":"80%_warn"}
 ```
 
-Sanitized input fields per `scripts/security/sanitize-mcp-input.sh`:
+Sanitized input fields per `sanitizeForAudit` in `hooks/mcp-call-gate.cjs`:
 - Authorization headers stripped
 - Tokens/secrets replaced with `[REDACTED]`
 - Content-Length > 1KB → truncated with `... [N more bytes]`
@@ -74,7 +68,7 @@ blocked[3]{ts,agent,mcp,reason}:
 - **Spec:** §9.10, §23 (MCP security)
 - **Hook:** `hooks/mcp-call-gate.cjs` — sole writer of `<security-dir>/mcp-audit.jsonl`
 - **Resolver:** `hooks/lib/security-dir.cjs` (shell mirror: `scripts/plans/_lib.sh#security_dir`) — where that log lives
-- **Script:** `scripts/security/sanitize-mcp-input.sh` — sanitization run by the gate before logging
+- **Code:** `sanitizeForAudit` in `hooks/mcp-call-gate.cjs` — sanitization run in-process by the gate before logging
 - **Rule:** `rules/agent/mcp-security-policy.md` — authoritative policy
 - **Rule:** `rules/agent/db-access-policy.md` — DB-specific subset (architect/tdd-engineer only, read-only default, destructive ops blocked)
 - **Command:** `/archon-os:mcp audit` — primary user-facing entry to this skill

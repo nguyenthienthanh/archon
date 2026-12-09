@@ -1,3 +1,8 @@
+---
+description: Decompose a plan node one tier down (alias of /archon-os:plan expand).
+argument-hint: "<id> [--dry-run]"
+---
+
 # /archon-os:plan-expand &lt;id&gt;
 
 **Decompose a plan node one tier down** (T1→T2, T2→T3, T3→T4). Alias for `/archon-os:plan expand <id>` (v3.7.2+).
@@ -17,10 +22,10 @@
 This file is a thin alias. Claude MUST translate the invocation to:
 
 ```bash
-bash archon-os/scripts/plans/expand-node.sh <ID> [--dry-run] [--plans-dir <path>]
+bash "${CLAUDE_PLUGIN_ROOT}"/scripts/plans/expand-node.sh <ID> [--dry-run] [--plans-dir <path>]
 ```
 
-Then dispatch the appropriate agent (`feature-architect` for T1→T2, `story-planner` for T2→T3 or T3→T4) to write the child node files using the prepared checkpoint and counter. Full protocol in `commands/plan.md` and `skills/plan-orchestrator/SKILL.md`.
+Then dispatch the appropriate agent (`feature-architect` for T1→T2, `story-planner` for T2→T3 or T3→T4) to write the child node files using the prepared checkpoint and counter. Full protocol in `skills/plan-orchestrator/SKILL.md`.
 
 ## Why an alias?
 

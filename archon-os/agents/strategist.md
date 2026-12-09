@@ -54,7 +54,7 @@ phases[3]{phase,role}:
 
 ---
 
-**Full Reference:** `agents/reference/strategist-patterns.md`
+**Full Reference:** `docs/agents-reference/strategist-patterns.md`
 
 ---
 

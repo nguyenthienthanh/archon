@@ -1,26 +1,10 @@
 ---
 name: prompt-evaluator
-description: "Evaluate how you use Claude Code — analyze prompt patterns, feature utilization, and get improvement suggestions. Trigger: /prompts:evaluate, prompt analysis, usage evaluation, how am I using Claude"
-autoInvoke: false
-priority: 30
-triggers:
-  - "/prompts:evaluate"
-  - "evaluate my prompts"
-  - "how am I using Claude"
-  - "usage analysis"
-  - "prompt patterns"
-  - "improve my workflow"
-  - "evaluate this prompt"
-  - "optimize this prompt"
+description: "Analyses how the user prompts Claude Code and which features they use, then suggests improvements. Use when asked to evaluate prompts or usage patterns, or to optimise a specific prompt."
 context: fork
 allowed-tools: Read, Bash, Glob, Grep
 user-invocable: false
 ---
-
-> **AI-consumed reference.** Optimized for Claude to read during execution.
-> Human-readable explanation: see [docs/architecture/HIERARCHICAL_PLANNING.md](../../../docs/architecture/HIERARCHICAL_PLANNING.md)
-> or [docs/getting-started/](../../../docs/getting-started/) depending on topic.
-
 
 # Prompt Evaluator
 
@@ -32,7 +16,7 @@ Two modes: **Usage Analytics** (how you use Claude Code) and **Prompt Quality** 
 
 ## Mode 1: Usage Analytics
 
-**Trigger:** `/prompts:evaluate [--days N]`
+**Trigger:** `/archon prompts [--days N]`
 
 ```bash
 node "${CLAUDE_PLUGIN_ROOT}/scripts/metrics/evaluate-prompts.cjs" --days 7

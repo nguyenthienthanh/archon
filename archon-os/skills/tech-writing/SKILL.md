@@ -1,20 +1,6 @@
 ---
 name: tech-writing
-description: "Write professional technical documents — requirements/PRD, tech spec/design doc, low-level design, decision records, and trade-off analysis — at a formality tier matched to the task. Grounds every claim in real code or a cited source, marks what it could not verify, and refuses to pad. Use when asked to write/update a spec, requirements, design doc, LLD, ADR, RFC, or technical analysis."
-autoInvoke: true
-priority: high
-triggers:
-  - "write a spec"
-  - "tech spec"
-  - "design doc"
-  - "requirements"
-  - "PRD"
-  - "low-level design"
-  - "LLD"
-  - "ADR"
-  - "RFC"
-  - "technical analysis"
-  - "trade-off"
+description: "Writes requirements, tech specs, design docs, LLDs, ADRs/RFCs and trade-off analyses, grounded in real code and marked where unverified. Use when asked to write or update such a document."
 allowed-tools: Read, Grep, Glob, Bash, Write, Edit, WebFetch
 effort: high
 user-invocable: false

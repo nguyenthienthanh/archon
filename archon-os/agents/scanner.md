@@ -108,7 +108,7 @@ When working as a teammate, scanner claims:
 
 ---
 
-**Full Reference:** `agents/reference/scanner-patterns.md` (load on-demand when deep expertise needed)
+**Full Reference:** `docs/agents-reference/scanner-patterns.md` (load on-demand when deep expertise needed)
 
 ---
 

@@ -1,3 +1,8 @@
+---
+description: Create, list or remove project-level skills, rules and commands in the project's .claude/ folder.
+argument-hint: "<propose|create|list|remove> [kind] [name-or-description]"
+---
+
 # /archon-os:extend
 
 **Create project-level skills / rules / commands.** Always writes to `.claude/` in the user's project — NEVER to the plugin's `archon-os/` folder.
@@ -20,7 +25,8 @@
 1. **Verify project context.** Refuse if the project has neither a root `CLAUDE.md` nor `.claude/CLAUDE.md` ("not an Archon OS project; run `/project init` first").
 2. **Read project context** — the project's `CLAUDE.md` (root or `.claude/CLAUDE.md`), `README.md`, recent prompts/turns, file tree. Ground the proposal in actual usage.
 3. **Draft a skeleton** with the right frontmatter for the kind:
-   - `skill` → name, description, when_to_use, autoInvoke (default false), user-invocable: false, allowed-tools, effort
+   - `skill` → name, description (≤200 chars: "what it does. Use when …"), user-invocable: false, allowed-tools, effort
+   - `command` frontmatter → description (one line), argument-hint when it takes arguments
    - `rule` → priority (Critical/High/Medium), tier (core/agent/workflow), applies_to
    - `command` → usage block, protocol (imperative), tie-ins
 4. **Show the skeleton** to the user with the target path printed.

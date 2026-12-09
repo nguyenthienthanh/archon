@@ -29,7 +29,7 @@ Central coordinator managing the entire development workflow from ticket intake 
 - Phase transitions and context management
 - Risk management and escalation
 
-**Note:** Use `agent:list` for current agent roster.
+**Note:** Use `/archon agents` for current agent roster.
 
 ---
 
@@ -90,7 +90,7 @@ team_lead_duties[6]{duty,description}:
 
 ### Fallback
 
-When Agent Teams is not enabled OR task is Quick/Standard complexity, standard subagent orchestration applies (no change from v1.17.0 behavior).
+When Agent Teams is not enabled OR task is Quick/Standard complexity, standard subagent orchestration applies (`skills/run-orchestrator/SKILL.md`).
 
 ---
 
@@ -102,6 +102,8 @@ When Agent Teams is not enabled OR task is Quick/Standard complexity, standard s
 - `rules/core/tdd-workflow.md` — RED → GREEN → REFACTOR
 - `rules/core/memory-trust-policy.md` — Memory as hint
 - `rules/core/verification.md` — Verify before claiming done
+- `rules/core/observer-agent.md` — the observer role `lead` plays: loops, budget, stuck agents
+- `rules/core/recursion-limit.md` — depth and call caps the observer enforces
 
 **Workflow rules (load per phase):**
 - `rules/workflow/three-role-dispatch.md` — specialist / observer / verifier; where the final verdict lives
@@ -121,7 +123,7 @@ When Agent Teams is not enabled OR task is Quick/Standard complexity, standard s
 
 ---
 
-**Full Reference:** `agents/reference/lead-patterns.md` (load on-demand when detailed orchestration patterns needed)
+**Full Reference:** `docs/agents-reference/lead-patterns.md` (load on-demand when detailed orchestration patterns needed)
 
 ---
 

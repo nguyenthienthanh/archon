@@ -48,5 +48,5 @@ context_switch[4]{step,action}:
 compression[3]{tier,trigger,action}:
   MicroCompact,Every 10 turns or >60% context,Local cleanup — free
   AutoCompact,>80% context,Single /compact call
-  ManualCompact,User request or workflow:handoff,Full session snapshot
+  ManualCompact,User request or handoff,Full session snapshot
 ```

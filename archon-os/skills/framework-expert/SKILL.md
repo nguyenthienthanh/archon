@@ -1,27 +1,9 @@
 ---
 name: framework-expert
-description: "Unified framework expertise bundle. Lazy-loads relevant framework patterns (React, Vue, Angular, Next.js, Node.js, Python, Laravel, Go, Flutter, React Native, TypeScript) based on detected tech stack."
-autoInvoke: false
-priority: 50
-triggers:
-  - "framework"
-  - "react"
-  - "vue"
-  - "angular"
-  - "nextjs"
-  - "nodejs"
-  - "python"
-  - "laravel"
-  - "go"
-  - "flutter"
+description: "Loads idiomatic patterns for the detected stack (React, Vue, Angular, Next.js, Node, Python, Laravel, Go, Flutter, React Native, TypeScript). Use when writing or reviewing framework-specific code."
 context: fork
 user-invocable: false
 ---
-
-> **AI-consumed reference.** Optimized for Claude to read during execution.
-> Human-readable explanation: see [docs/architecture/HIERARCHICAL_PLANNING.md](../../../docs/architecture/HIERARCHICAL_PLANNING.md)
-> or [docs/getting-started/](../../../docs/getting-started/) depending on topic.
-
 
 # Framework Expert (Bundle)
 

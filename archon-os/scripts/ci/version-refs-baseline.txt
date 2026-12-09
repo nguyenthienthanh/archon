@@ -1,0 +1,11 @@
+# Known-stale self-version references, tolerated by validate-version-refs.cjs
+# until their owners fix them. Format: <path><TAB><version found>   # why
+#
+# This list only shrinks. Fixing a file means deleting its line here in the same
+# change — a line that no longer matches a real mismatch fails the gate.
+# Do not add lines: fix the reference, or read the version from plugin.json.
+README.md	4.0.0-alpha.3	# sample session banner in the quick-start
+archon-os/README.md	4.0.0-alpha.3	# generated from README.md (scripts/gen-plugin-readme.sh)
+archon-os/rules/core/agent-namespacing.md	4.0.0-alpha.1	# sample banner
+docs/guides/AGENT_SELECTION_GUIDE.md	1.10.0	# guide still describes itself as v1.10.0
+docs/guides/STYLING_DETECTION_GUIDE.md	1.10.0	# sample banners

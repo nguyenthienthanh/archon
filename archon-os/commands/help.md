@@ -1,3 +1,8 @@
+---
+description: Show the Archon OS command reference, or help for one command or topic.
+argument-hint: "[command|topic]"
+---
+
 # Command: help
 
 **Category:** System
@@ -11,7 +16,7 @@
 ## Archon OS — Command Reference
 
 **Core:**
-- /run <task> — Auto-detect and execute (feature/bugfix/refactor/test/deploy/review)
+- /run <task> — Size the request, then answer directly or run the matching flow (feature/bugfix/refactor/test/deploy/review)
 - approve / reject / modify — Context-aware actions during active run
 
 **Verify:**

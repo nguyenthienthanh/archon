@@ -56,7 +56,13 @@ echo "  Output: $OUTPUT_PATH"
 echo "  Format: $FORMAT"
 
 # Create temporary Node.js script for Puppeteer
-TEMP_SCRIPT=$(mktemp /tmp/pdf-render-XXXXXX.js)
+# A private temp DIRECTORY, with the script inside it. `mktemp /tmp/x-XXXXXX.js`
+# is not portable: BSD mktemp (macOS) only randomises TRAILING X's, so a suffix
+# after them yields the literal, predictable /tmp/pdf-render-XXXXXX.js — a file
+# anyone can pre-create, and "File exists" on the next run if cleanup was skipped.
+TEMP_DIR=$(mktemp -d "${TMPDIR:-/tmp}/pdf-render.XXXXXX")
+trap 'rm -rf "$TEMP_DIR"' EXIT
+TEMP_SCRIPT="$TEMP_DIR/render.js"
 
 cat > "$TEMP_SCRIPT" << NODESCRIPT
 const puppeteer = require('puppeteer');
@@ -106,11 +112,10 @@ const puppeteer = require('puppeteer');
 NODESCRIPT
 
 # Run Puppeteer script
-node "$TEMP_SCRIPT"
-RESULT=$?
-
-# Cleanup
-rm -f "$TEMP_SCRIPT"
+# `|| RESULT=$?` so a failure reaches the message below: under `set -e` a bare
+# `node …; RESULT=$?` exited before it. Cleanup is the EXIT trap above.
+RESULT=0
+node "$TEMP_SCRIPT" || RESULT=$?
 
 if [ $RESULT -eq 0 ]; then
     echo -e "${GREEN}PDF saved to: $OUTPUT_PATH${NC}"

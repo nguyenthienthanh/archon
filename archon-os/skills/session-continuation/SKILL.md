@@ -1,23 +1,10 @@
 ---
 name: session-continuation
-description: "Manage workflow state across sessions with handoff and resume. TOON-based state persistence."
-autoInvoke: false
-priority: high
+description: "Saves and restores workflow state across sessions as a named handoff. Use when the user says handoff, save state or resume, or when context usage passes 75%."
 model: haiku
-triggers:
-  - "handoff"
-  - "save state"
-  - "resume workflow"
-  - "workflow:handoff"
-  - "workflow:resume"
 allowed-tools: Read, Write, Bash
 user-invocable: false
 ---
-
-> **AI-consumed reference.** Optimized for Claude to read during execution.
-> Human-readable explanation: see [docs/architecture/HIERARCHICAL_PLANNING.md](../../../docs/architecture/HIERARCHICAL_PLANNING.md)
-> or [docs/getting-started/](../../../docs/getting-started/) depending on topic.
-
 
 # Session Continuation
 

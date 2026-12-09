@@ -4,8 +4,11 @@ set -e
 # =============================================================================
 # validate-counts.sh - Validate component counts across documentation
 # =============================================================================
-# Counts actual files and compares against documented counts in CLAUDE.md
-# and plugin.json. Reports mismatches with a summary table.
+# Counts actual files and compares against documented counts in AGENTS.md
+# (Resources table) and in the description of every manifest that restates
+# them: plugin.json, the repo-root marketplace.json and package.json. Also
+# fails when a non-agent / non-command .md sits where Claude Code would
+# register it. Reports mismatches with a summary table.
 #
 # Usage: bash scripts/validate-counts.sh
 # =============================================================================
@@ -28,6 +31,14 @@ if [ ! -f "$DOC_FILE" ] || ! grep -q "Resources" "$DOC_FILE" 2>/dev/null; then
 fi
 CLAUDE_MD="$DOC_FILE"
 PLUGIN_JSON="$BASE_DIR/.claude-plugin/plugin.json"
+# Every manifest whose description restates counts. marketplace.json and
+# package.json used to be outside this check and sat at "72 rules, 43 skills,
+# 52 hooks" for several releases — stale numbers do not go red, they go quiet.
+MANIFESTS=(
+  "$PLUGIN_JSON"
+  "$(dirname "$BASE_DIR")/.claude-plugin/marketplace.json"
+  "$BASE_DIR/package.json"
+)
 
 MISMATCHES=0
 
@@ -76,9 +87,12 @@ EXPECTED_HOOKS=$(extract_count "Hooks")
 # Cross-check: plugin.json's description also carries counts ("15 agents,
 # ... 60 skills, 24 commands, 50 hooks, 72 rules"). Any count present there
 # must agree with the actual file counts too.
-plugin_json_count() {
-  local word="$1"   # lowercase, e.g. "agents"
-  grep -oE "[0-9]+ ${word}" "$PLUGIN_JSON" 2>/dev/null | head -1 | grep -oE '[0-9]+' || echo ""
+manifest_count() {
+  local file="$1"
+  local word="$2"   # lowercase, e.g. "agents"
+  # Description lines only: package.json also carries "N hooks"-shaped text
+  # nowhere else today, but a dependency or script name must never match.
+  grep '"description"' "$file" 2>/dev/null | grep -oE "[0-9]+ ${word}" | head -1 | grep -oE '[0-9]+' || echo ""
 }
 
 # -----------------------------------------------------------------------------
@@ -121,18 +135,43 @@ check_match "Rules"    "$ACTUAL_RULES"    "$EXPECTED_RULES"
 check_match "Commands" "$ACTUAL_COMMANDS" "$EXPECTED_COMMANDS"
 check_match "Hooks"    "$ACTUAL_HOOKS"    "$EXPECTED_HOOKS"
 
+for manifest in "${MANIFESTS[@]}"; do
+  echo ""
+  if [ ! -f "$manifest" ]; then
+    # A fixture or a partial checkout may lack the repo-root marketplace file.
+    echo -e "  ${BOLD}${manifest#"$(dirname "$BASE_DIR")"/}:${NC} (absent — skipped)"
+    continue
+  fi
+  echo -e "  ${BOLD}${manifest#"$(dirname "$BASE_DIR")"/} description cross-check:${NC}"
+  for pair in "agents:$ACTUAL_AGENTS" "skills:$ACTUAL_SKILLS" "rules:$ACTUAL_RULES" "commands:$ACTUAL_COMMANDS" "hooks:$ACTUAL_HOOKS"; do
+    word="${pair%%:*}"
+    actual="${pair##*:}"
+    pj=$(manifest_count "$manifest" "$word")
+    if [ -z "$pj" ]; then
+      printf "  %-12s (not mentioned — skipped)\n" "$word"
+    elif [ "$pj" -eq "$actual" ] 2>/dev/null; then
+      printf "  %-12s %s    ${GREEN}OK${NC}\n" "$word" "$pj"
+    else
+      printf "  %-12s says %s, actual %s    ${RED}MISMATCH${NC}\n" "$word" "$pj" "$actual"
+      MISMATCHES=$((MISMATCHES + 1))
+    fi
+  done
+done
+
+# Claude Code registers EVERY .md under agents/ (recursively) as an agent and
+# every .md under commands/ as a slash command. A README or a reference file
+# parked there becomes a phantom entry (agents get all tools). Tested at both
+# ends by the counts themselves: equal ⇒ clean, one stray file ⇒ mismatch.
 echo ""
-echo -e "  ${BOLD}plugin.json description cross-check:${NC}"
-for pair in "agents:$ACTUAL_AGENTS" "skills:$ACTUAL_SKILLS" "rules:$ACTUAL_RULES" "commands:$ACTUAL_COMMANDS" "hooks:$ACTUAL_HOOKS"; do
-  word="${pair%%:*}"
-  actual="${pair##*:}"
-  pj=$(plugin_json_count "$word")
-  if [ -z "$pj" ]; then
-    printf "  %-12s (not mentioned — skipped)\n" "$word"
-  elif [ "$pj" -eq "$actual" ] 2>/dev/null; then
-    printf "  %-12s %s    ${GREEN}OK${NC}\n" "$word" "$pj"
+echo -e "  ${BOLD}Registration surface (no stray .md where Claude Code registers files):${NC}"
+REGISTERED_AGENTS=$(find "$BASE_DIR/agents" -name '*.md' | wc -l | tr -d ' ')
+REGISTERED_COMMANDS=$(find "$BASE_DIR/commands" -name '*.md' | wc -l | tr -d ' ')
+for pair in "agents/:$REGISTERED_AGENTS:$ACTUAL_AGENTS" "commands/:$REGISTERED_COMMANDS:$ACTUAL_COMMANDS"; do
+  dir="${pair%%:*}"; rest="${pair#*:}"; registered="${rest%%:*}"; real="${rest##*:}"
+  if [ "$registered" -eq "$real" ]; then
+    printf "  %-12s %s files, %s real    ${GREEN}OK${NC}\n" "$dir" "$registered" "$real"
   else
-    printf "  %-12s says %s, actual %s    ${RED}MISMATCH${NC}\n" "$word" "$pj" "$actual"
+    printf "  %-12s %s files registered, %s real    ${RED}STRAY FILES${NC}\n" "$dir" "$registered" "$real"
     MISMATCHES=$((MISMATCHES + 1))
   fi
 done

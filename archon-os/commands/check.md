@@ -1,3 +1,8 @@
+---
+description: Audit code quality, security, performance, complexity, debt, coverage and dependencies.
+argument-hint: "[review|security|perf|complexity|debt|coverage|deps]"
+---
+
 # Check Commands
 
 Verify code quality, security, performance, and coverage. One command to audit everything.

@@ -1,3 +1,8 @@
+---
+description: Restore the latest plan checkpoint, last in first out (alias of /archon-os:plan undo).
+argument-hint: "[<id>] [--dry-run] [--list] [--force]"
+---
+
 # /archon-os:plan-undo
 
 **Restore the latest checkpoint** (LIFO). Alias for `/archon-os:plan undo [<id>]` (v3.7.2+).
@@ -16,7 +21,7 @@
 ## Delegation
 
 ```bash
-bash archon-os/scripts/plans/undo-decision.sh [<NODE_ID>] [--dry-run] [--list] [--force]
+bash "${CLAUDE_PLUGIN_ROOT}"/scripts/plans/undo-decision.sh [<NODE_ID>] [--dry-run] [--list] [--force]
 ```
 
 The script:
@@ -32,6 +37,6 @@ Multi-step undo works — call again to undo further. Retention cap is 5 checkpo
 
 Git-state rollback (the `git_sha` in each checkpoint) is recorded but NOT auto-restored — git resets are deferred to a follow-up that asks for explicit user confirmation; v3.7.2 ships the plan-only undo.
 
-Full protocol in `commands/plan.md`.
+Full protocol in `skills/plan-orchestrator/SKILL.md`.
 
 **Deprecation timeline:** soft-deprecated v3.7.2, warning v4.0, removed v5.0.

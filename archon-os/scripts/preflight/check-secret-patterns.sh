@@ -37,7 +37,9 @@ HARD_PATTERNS=(
 )
 
 for pat in "${HARD_PATTERNS[@]}"; do
-  if echo "$CONTENT" | grep -qE "$pat" 2>/dev/null; then
+  # -e: the private-key pattern starts with dashes; without it grep reads the
+  # pattern as an option, errors, and the check never matches.
+  if echo "$CONTENT" | grep -qE -e "$pat" 2>/dev/null; then
     # Don't echo the matched secret; just the pattern label
     echo "preflight:secrets FAIL: high-confidence credential pattern detected" >&2
     echo "  pattern class: $(echo "$pat" | head -c 30)..." >&2
@@ -54,7 +56,7 @@ WARN_PATTERNS=(
 )
 
 for pat in "${WARN_PATTERNS[@]}"; do
-  if echo "$CONTENT" | grep -qE "$pat" 2>/dev/null; then
+  if echo "$CONTENT" | grep -qE -e "$pat" 2>/dev/null; then
     echo "preflight:secrets WARN: heuristic credential pattern; verify it's a placeholder/test value" >&2
     exit 1
   fi

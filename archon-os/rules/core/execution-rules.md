@@ -1,7 +1,3 @@
-> **AI-consumed reference.** Optimized for Claude to read during execution.
-> Human-readable explanation: see [docs/architecture/HIERARCHICAL_PLANNING.md](../../../docs/architecture/HIERARCHICAL_PLANNING.md)
-> or [docs/getting-started/](../../../docs/getting-started/) depending on topic.
-
 # Execution Rules
 
 **Priority:** CRITICAL
@@ -91,6 +87,8 @@ is a full Claude Code instance (own CLAUDE.md, MCP servers, skills, 5-minute cac
 tokens while idle, until it is shut down.**
 
 Team mode ONLY for Deep + multi-domain. If agent-detector returns `Mode: subagent`, do NOT create a team.
+
+**Parallelism, stated once:** one agent writes to the working tree at a time. Parallel runs are allowed for read-only work (research scouts, Phase 4 reviewers) and inside Team mode, where teammates claim files before editing. Everything else is sequential, with state saved before each switch.
 
 > ⚠️ **Implicit teams.** While the env var is on, **any subagent you give a `name` launches as a teammate**
 > (agent-teams docs). Do not name Agent-tool calls in a session that has the variable set unless you

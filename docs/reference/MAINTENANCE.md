@@ -21,11 +21,11 @@ On EVERY change, update ALL relevant files to keep them consistent.
 
 | Component | Files to Update |
 |-----------|-----------------|
-| **Agents** | `archon-os/agents/README.md` (index + count), `archon-os/CLAUDE.md` (Process Table + Resources), `.claude-plugin/plugin.json` (description) |
+| **Agents** | `archon-os/docs/agents-reference/README.md` (index + count), `archon-os/CLAUDE.md` (Process Table + Resources), `.claude-plugin/plugin.json` (description) |
 | **Skills** | `archon-os/skills/README.md` (index + count), `archon-os/CLAUDE.md` (Auto-Invoke list + Resources), `.claude-plugin/plugin.json` (description) |
 | **Rules** | `archon-os/rules/README.md` (index + count + categories), `archon-os/CLAUDE.md` (Resources) |
 | **Hooks** | `archon-os/hooks/README.md` (index + count) |
-| **Commands** | `archon-os/commands/README.md` (index + count) |
+| **Commands** | `archon-os/docs/commands/README.md` (index + count) |
 
 > **Single-source rule (v3.8.0):** counts live in the per-component `README.md` files and the `archon-os/CLAUDE.md` **Resources** table. Do not restate counts in prose elsewhere — drift starts the moment a number appears twice.
 

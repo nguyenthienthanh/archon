@@ -1,7 +1,6 @@
 ---
 name: code-map
-description: "Reverse-dependency lookup — \"I am about to change this file, what breaks?\" Use when assessing the blast radius of an edit, finding every importer of a module (including the ones that never name it), or checking what the startup code-map digest was derived from. Not for finding text: grep is better at that."
-when_to_use: "before editing a widely-imported module, assessing blast radius, finding every importer of a path, checking what the startup digest was derived from"
+description: "Reverse-dependency lookup: who imports this file and what breaks if it changes. Use when assessing the blast radius of an edit or finding every importer of a module. Not for text search."
 allowed-tools: Bash, Read
 effort: low
 user-invocable: false

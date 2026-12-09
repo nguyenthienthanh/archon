@@ -73,16 +73,41 @@ function readJsonStdin() {
   }
 }
 
-/** Flatten a tool_response that may be a string, a content array, or an object. */
+// The only fields of a tool_response object that carry what the agent REPORTED.
+// Everything else is envelope: `prompt` and `description` are the orchestrator's
+// own words echoed back, and a brief is full of "always" / "never" / "cannot" by
+// nature. Flattening every value graded the caller's prompt as if it were the
+// agent's conclusion, so an unknown field is skipped rather than scanned.
+const RESULT_FIELDS = ['text', 'content', 'result', 'output'];
+
+/** The agent's result text from a tool_response: a string, a content array, or an object. */
 function toolResponseText(response) {
   if (typeof response === 'string') return response;
-  if (Array.isArray(response)) return response.map(toolResponseText).join('\n');
+  if (Array.isArray(response)) return response.map(toolResponseText).filter(Boolean).join('\n');
   if (response && typeof response === 'object') {
-    if (typeof response.text === 'string') return response.text;
-    if (response.content !== undefined) return toolResponseText(response.content);
-    return Object.values(response).map(toolResponseText).join('\n');
+    for (const field of RESULT_FIELDS) {
+      const text = toolResponseText(response[field]);
+      if (text) return text;
+    }
   }
   return '';
+}
+
+/**
+ * True for the acknowledgement of a background launch: the agent has started,
+ * nothing has been produced yet, so there is no result to grade. The object form
+ * says so outright; the text form is recognised by a launch notice on its FIRST
+ * line together with the agent id and output file it hands back — a finished
+ * report that merely mentions a launched agent further down is still graded.
+ */
+function isLaunchAcknowledgement(response) {
+  if (response && typeof response === 'object' && !Array.isArray(response)) {
+    return response.isAsync === true || /^async_launched$|^running$/i.test(String(response.status || ''));
+  }
+  const text = toolResponseText(response).trimStart();
+  return /^[^\n]*\bagent\b[^\n]*\b(?:launched|running|started)\b/i.test(text)
+    && /\bagent_?id\b/i.test(text)
+    && /\boutput_?file\b/i.test(text);
 }
 
 function runHookMode() {
@@ -96,6 +121,9 @@ function runHookMode() {
   const tool = String(data.tool_name || '');
   if (!/^(Task|Agent)$/i.test(tool)) return 0;
 
+  if (isLaunchAcknowledgement(data.tool_response)) return 0;
+
+  // tool_response only — never tool_input, which is the caller's own prompt.
   const text = toolResponseText(data.tool_response);
   if (!text.trim()) return 0;
 

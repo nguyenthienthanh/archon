@@ -1,7 +1,3 @@
-> **AI-consumed reference.** Optimized for Claude to read during execution.
-> Human-readable explanation: see [docs/architecture/HIERARCHICAL_PLANNING.md](../../../docs/architecture/HIERARCHICAL_PLANNING.md)
-> or [docs/getting-started/](../../../docs/getting-started/) depending on topic.
-
 # Rule: Context Economy
 
 **Priority:** Critical
@@ -183,9 +179,35 @@ If you're approaching the hard limit and you have NOT yet started writing code, 
 
 ---
 
+## Compaction and session boundaries
+
+(Folded in from the former `context-management` rule.)
+
+```toon
+thresholds[4]{context_used,action}:
+  <50%,Continue normally
+  50-70%,Consider /compact
+  70-85%,"/compact Focus on [task details]"
+  >85%,Finish task then /clear
+```
+
+```toon
+compression[3]{tier,trigger,action}:
+  MicroCompact,"Every 10 turns or >60%","Drop old tool outputs + collapse file reads + TOON summaries"
+  AutoCompact,">80%","/compact with focus instructions — preserves workflow state + decisions"
+  ManualCompact,"User request or handoff","Full session snapshot (state + git diff + blockers + next steps)"
+```
+
+**Key off the session model's context window, not its name.** Small/mid window: reasoning degrades on compacted context — prefer `handoff` + `/clear` + `/run resume` over `/compact`. Large window: `/compact` is fine.
+
+**/clear when:** switching projects or domains, after a major task or an architecture discussion, context cluttered. **Not** mid-implementation, during debugging, or with a multi-file refactor in progress.
+
+**Agent Teams:** teammates have separate context windows and no shared history — the lead sends the relevant file paths and summaries explicitly (not the whole codebase), and teammates claim files before editing.
+
+---
+
 ## Tie-Ins
 
-- **Rule:** `rules/core/context-management.md` — prior, broader rule about model selection / 3-tier compression; this rule is its hands-on counterpart for tool-call discipline
 - **Rule:** `rules/core/no-assumption.md` — when you're tempted to "read more to be safe", ask first instead
 - **Rule:** `rules/core/verification.md` — verify with the smallest evidence that supports the claim
 - **Skill:** `plan-loader` — already enforces ≤800 always-loaded tokens; this rule generalizes the principle to all tool calls

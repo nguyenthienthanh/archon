@@ -1,3 +1,8 @@
+---
+description: One-screen status of plan tree, active task, conflicts, freezes, token budget and recent decisions.
+argument-hint: "[--live] [--json] [--section <name>]"
+---
+
 # /archon-os:dashboard
 
 **CLI status display** — terse one-screen view of plan tree, active task, conflicts, freezes, token budget, recent decisions.

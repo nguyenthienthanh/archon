@@ -39,6 +39,12 @@ function isFirebaseConfigured() {
     return true;
   }
 
+  // Check environment variables — before the login check, which costs a
+  // subprocess and a network round trip for the same answer.
+  if (process.env.FIREBASE_TOKEN || process.env.GOOGLE_APPLICATION_CREDENTIALS) {
+    return true;
+  }
+
   // Check if user is logged into Firebase
   try {
     // `firebase login:list` reaches the network to validate the token. On a
@@ -57,11 +63,6 @@ function isFirebaseConfigured() {
   } catch (e) {
     // Not logged in or firebase not installed
     warnExecLimit('firebase login:list', e);
-  }
-
-  // Check environment variables
-  if (process.env.FIREBASE_TOKEN || process.env.GOOGLE_APPLICATION_CREDENTIALS) {
-    return true;
   }
 
   return false;
@@ -110,8 +111,13 @@ function ensureGitignore() {
  */
 function main() {
   try {
-    // If Firebase is not configured, clean up any debug logs
-    if (!isFirebaseConfigured()) {
+    // If Firebase is not configured, clean up any debug logs.
+    //
+    // Only ask whether it is configured when there is a log to clean up: the
+    // answer can cost a `firebase login:list` (a subprocess and a network call,
+    // up to 10 s), and this runs on every session start of every project —
+    // nearly all of which have no firebase-debug.log at all.
+    if (fs.existsSync(FIREBASE_DEBUG_LOG) && !isFirebaseConfigured()) {
       cleanupDebugLog();
     }
 

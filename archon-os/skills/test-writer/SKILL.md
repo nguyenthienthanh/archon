@@ -1,22 +1,9 @@
 ---
 name: test-writer
-description: "Write tests with TDD following structured patterns. Ensures consistent AAA structure, proper coverage targets, and framework-specific conventions. Without this skill, tests lack consistent naming, miss coverage targets, and skip anti-pattern checks."
-autoInvoke: true
-priority: medium
-triggers:
-  - "add tests"
-  - "test coverage"
-  - "write tests"
-  - "TDD"
-  - "E2E test"
+description: "Writes tests TDD-style: AAA structure, the right layer (unit, integration, e2e), coverage targets. Use when adding tests, improving coverage, writing an e2e spec, or doing TDD."
 allowed-tools: Read, Grep, Glob, Edit, Write, Bash
 user-invocable: false
 ---
-
-> **AI-consumed reference.** Optimized for Claude to read during execution.
-> Human-readable explanation: see [docs/architecture/HIERARCHICAL_PLANNING.md](../../../docs/architecture/HIERARCHICAL_PLANNING.md)
-> or [docs/getting-started/](../../../docs/getting-started/) depending on topic.
-
 
 # Test Writer
 

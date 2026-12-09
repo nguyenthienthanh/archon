@@ -141,9 +141,15 @@ detect_indentation() {
     done
 
     if [ -n "$sample_file" ]; then
-        local tab_count=$(grep -cP '^\t' "$sample_file" 2>/dev/null || echo 0)
-        local space4_count=$(grep -cP '^    \S' "$sample_file" 2>/dev/null || echo 0)
-        local space2_count=$(grep -cP '^  \S' "$sample_file" 2>/dev/null || echo 0)
+        # grep -E with POSIX classes, not -P: BSD grep (macOS) has no -P, so every
+        # count was 0 and the answer was always "2-space". `|| true`, not
+        # `|| echo 0`: grep -c already prints 0 on no match (and exits 1), so the
+        # echo produced "0\n0" and broke the integer comparisons below.
+        local tab_count space4_count space2_count
+        tab_count=$(grep -cE "^$(printf '\t')" "$sample_file" 2>/dev/null || true)
+        space4_count=$(grep -cE '^    [^[:space:]]' "$sample_file" 2>/dev/null || true)
+        space2_count=$(grep -cE '^  [^[:space:]]' "$sample_file" 2>/dev/null || true)
+        tab_count=${tab_count:-0}; space4_count=${space4_count:-0}; space2_count=${space2_count:-0}
 
         if [ "$tab_count" -gt "$space2_count" ] && [ "$tab_count" -gt "$space4_count" ]; then
             echo "tabs"

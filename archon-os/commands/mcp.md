@@ -1,3 +1,8 @@
+---
+description: MCP server status, sanitized audit log, rate-limit reset and connectivity test.
+argument-hint: "<status|audit|reset-limits|test> [args]"
+---
+
 # /archon-os:mcp
 
 **MCP security operations.** Status, audit, rate-limit reset, connectivity test.

@@ -89,17 +89,94 @@ function isBlocked(targetPath, patterns) {
 const ACCESS_COMMANDS = ['cd', 'ls', 'cat', 'head', 'tail', 'find', 'grep'];
 const SYSTEM_PREFIXES = ['/usr/', '/opt/', '/etc/', '/tmp/'];
 
+const FIND_TESTS = ['-path', '-ipath', '-wholename', '-iwholename', '-name', '-iname'];
+const FIND_NEGATIONS = ['-not', '!', '\\!'];
+const FIND_GROUPING = ['-o', '-or', ')', '\\)'];
+const EXCLUDE_FLAGS = ['--exclude', '--exclude-dir', '-g', '--glob'];
+const VALUE_FLAGS = ['-n', '-c', '--lines', '--bytes'];
+
+const unquote = (token) => token.replace(/^["']+|["']+$/g, '');
+
 /**
- * Return the blocked pattern a command reads from, or null.
+ * True when tokens[i] is the argument of a find test that EXCLUDES what it
+ * names: negated (`-not -path X`, `! -path X`) or pruned (`-path X -prune`,
+ * `\( -path X -o -path Y \) -prune`). Only tests and grouping may sit between
+ * the argument and its -prune, so `-path X -print` stays a visit.
+ */
+function isFindExclusion(tokens, i) {
+  if (!FIND_TESTS.includes(tokens[i - 1])) return false;
+  if (FIND_NEGATIONS.includes(tokens[i - 2])) return true;
+  for (let j = i + 1; j < tokens.length; j++) {
+    if (tokens[j] === '-prune') return true;
+    if (FIND_GROUPING.includes(tokens[j])) continue;
+    if (FIND_TESTS.includes(tokens[j])) { j++; continue; }
+    return false;
+  }
+  return false;
+}
+
+/**
+ * The tokens of one access-command segment that name something the command
+ * VISITS. Mentioning a directory in order to skip it is the opposite of a visit,
+ * so exclusion arguments are dropped: `--exclude[-dir]`, `-g '!…'`, any `!glob`,
+ * and negated or pruned find tests. Redirections are not operands either.
+ */
+function visitedPaths(tokens) {
+  const cmd = tokens[0];
+  const visited = [];
+  for (let i = 1; i < tokens.length; i++) {
+    const token = tokens[i];
+    if (/^\d*[<>]/.test(token)) {            // 2>/dev/null, > out.txt
+      if (/^\d*[<>]+&?$/.test(token)) i++;
+      continue;
+    }
+    if (EXCLUDE_FLAGS.some(f => token.startsWith(`${f}=`))) continue;
+    if (EXCLUDE_FLAGS.includes(token)) {
+      // -g/--glob only excludes when its glob is negated; --exclude always does.
+      if (token.startsWith('--exclude') || unquote(tokens[i + 1] || '').startsWith('!')) i++;
+      continue;
+    }
+    if (unquote(token).startsWith('!') && token !== '!') continue;
+    if (cmd === 'find' && isFindExclusion(tokens, i)) continue;
+    visited.push(unquote(token));
+  }
+  return visited;
+}
+
+/**
+ * True when the segment only names things rather than scanning them:
+ *   - `ls -d <dir>` prints the entry itself and does not list its contents;
+ *   - `cat` / `head` / `tail` of exactly ONE concrete file (no glob, not a
+ *     directory) is a read the caller asked for by name, not a scan.
+ */
+function isPointRead(tokens, visited) {
+  const cmd = tokens[0];
+  const flags = tokens.slice(1).filter(t => t.startsWith('-'));
+  if (cmd === 'ls') {
+    const short = flags.filter(f => !f.startsWith('--')).join('');
+    return (short.includes('d') || flags.includes('--directory'))
+      && !short.includes('R') && !flags.includes('--recursive');
+  }
+  if (!['cat', 'head', 'tail'].includes(cmd)) return false;
+  const operands = visited.filter((t, i) => !t.startsWith('-')
+    && !(VALUE_FLAGS.includes(visited[i - 1]) && /^[+-]?\d+[a-z]*$/i.test(t)));
+  return operands.length === 1 && !/[*?[\]{}]/.test(operands[0]) && !/[\\/]$/.test(operands[0]);
+}
+
+/**
+ * Return the blocked pattern a command scans, or null.
  * Checks the first line, split into `&&` / `||` / `;` / `|` segments; a segment
- * counts only when its first word is an access command.
+ * counts only when its first word is an access command, and only for the paths
+ * it visits — see visitedPaths() and isPointRead() for what does not count.
  */
 function findBlockedInCommand(command, patterns) {
   const firstLine = command.split('\n')[0];
   for (const segment of firstLine.split(/&&|\|\||;|\|/)) {
     const tokens = segment.trim().split(/\s+/);
     if (!ACCESS_COMMANDS.includes(tokens[0])) continue;
-    for (const token of tokens.slice(1)) {
+    const visited = visitedPaths(tokens);
+    if (isPointRead(tokens, visited)) continue;
+    for (const token of visited) {
       if (!token.includes('/') && !token.includes('\\')) continue;
       if (SYSTEM_PREFIXES.some(p => token.startsWith(p))) continue;
       const segments = token.replace(/\\/g, '/').toLowerCase().split('/');

@@ -1,7 +1,6 @@
 ---
 name: conflict-detector
-description: "L1-L4 conflict detection between a proposed T4 task and pending-confirm sibling tasks. L1 (file overlap) + L2 (function/region overlap) ship in v3.7.0-beta.2 as deterministic bash. L3 (semantic LLM) + L4 (architectural LLM) are stubbed for v3.7.0-rc.1."
-when_to_use: "Before dispatching a T4 task that may overlap with siblings; on /archon-os:plan-conflicts check; from pre-dispatch-conflict-check hook"
+description: "Detects file and function overlap between a proposed plan task and its pending sibling tasks. Use when about to dispatch a plan task, or on /archon-os:plan conflicts check."
 allowed-tools: Bash, Read, Glob, Grep
 effort: low
 user-invocable: false

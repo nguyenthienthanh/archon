@@ -2,6 +2,8 @@
 
 # Bridges legacy AF_* / AURA_FROG_* variables onto their ARCHON_* names (v4 rebrand).
 . "$(dirname "${BASH_SOURCE[0]}")/lib/env-compat.sh"
+# archon_plugin_version — reads plugin.json, the single source of the version.
+. "$(dirname "${BASH_SOURCE[0]}")/lib/plugin-version.sh"
 
 # Archon OS — CLI Dashboard
 #
@@ -182,9 +184,10 @@ render_json() {
   local mcp_total=0; [ -f "$SECURITY_DIR/mcp-audit.jsonl" ] && mcp_total=$(wc -l < "$SECURITY_DIR/mcp-audit.jsonl" | tr -d ' ')
   local mcp_blocked=0; [ -f "$SECURITY_DIR/mcp-audit.jsonl" ] && mcp_blocked=$(grep -c '"BLOCKED":true' "$SECURITY_DIR/mcp-audit.jsonl" 2>/dev/null || true)
   local bypass=0; [ -f "$LOGS_DIR/.preflight-bypass-count" ] && bypass=$(cat "$LOGS_DIR/.preflight-bypass-count" 2>/dev/null || true)
+  local version; version=$(archon_plugin_version || echo unknown)
   cat <<EOF
 {
-  "version": "3.7.0-rc.1",
+  "version": "${version}",
   "plan": { "total_nodes": ${plan_total} },
   "conflicts": { "total_events": ${conf_total} },
   "mcp": { "calls_audited": ${mcp_total}, "blocked": ${mcp_blocked} },

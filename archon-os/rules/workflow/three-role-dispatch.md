@@ -74,14 +74,14 @@ layer_rule[2]{case,ruling}:
 
 ## Where the roles live — existing components, not new ones
 
-The hard rule in `~/.claude/rules/no-dead-code-no-crossed-jobs.md` forbids a
-second gate beside an existing one. These roles therefore **extend** what is
-already in the process table:
+A shared resource goes through exactly one gate — a second gate beside an
+existing one is duplication (`rules/core/simplicity-over-complexity.md`). These
+roles therefore **extend** what is already in the process table:
 
 ```toon
 mapping[5]{role_or_step,existing_component,change}:
   specialist,"the 13 domain agents in agents/","unchanged"
-  observer,"master-planner + conflict-arbiter + scope-drift hook","extended: progress / stall / budget reporting joins them"
+  observer,"lead, as a role (rules/core/observer-agent.md is the single definition); master-planner + conflict-arbiter + scope-drift hook keep watching the plan tree","extended: progress / stall / budget reporting joins them"
   verifier,"FEAT-E","new — this is the one genuinely new capability"
   "final verification","lead agent","MOVED to the verifier. A lead no longer signs off on work it coordinated."
   routing,"agent-detector","unchanged"
@@ -106,7 +106,7 @@ requirement, and it is allowed to return *don't*.
 
 A retry cap and a score threshold bound the *shape* of the loop, not its cost.
 The real constraint here is **exhausting a quota pool mid-task**, not dollars
-(`~/.claude/rules/model-quota-routing.md`). The loop must stop and report when it
+(`rules/core/small-to-large-routing.md`). The loop must stop and report when it
 hits the ceiling rather than burning on silently. `claude -p --max-budget-usd`
 exists for the per-call case.
 
@@ -171,7 +171,7 @@ not that, and adopting it would create a second system description next to
   problems without doing or grading the work. Extend that file for watch criteria, this one
   for who may grade whom.
 - `rules/workflow/cross-review-workflow.md` — Builder ≠ Reviewer, the Phase-4 ancestor of this rule
-- `rules/workflow/chain-of-verification.md` — the verification approach FEAT-E must beat on a labelled corpus before it may replace it
+- `skills/chain-of-verification/SKILL.md` — the verification approach FEAT-E must beat on a labelled corpus before it may replace it
 - `rules/core/small-to-large-routing.md` — model/effort routing
 - `rules/workflow/workflow-deliverables.md` — the phase deliverables step 7 extends
-- `~/.claude/rules/no-dead-code-no-crossed-jobs.md` — why these roles extend components instead of adding gates
+- `rules/core/simplicity-over-complexity.md` — why these roles extend components instead of adding gates

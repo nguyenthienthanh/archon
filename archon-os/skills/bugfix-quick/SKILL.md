@@ -1,22 +1,10 @@
 ---
 name: bugfix-quick
-description: "Fast bug fixes with root cause investigation + TDD. Enforces 'no fix without root cause' discipline and verification protocol. Without this skill, fixes are applied at symptoms instead of sources, and bugs return."
-autoInvoke: true
-priority: medium
-triggers:
-  - "fix bug"
-  - "broken"
-  - "crash"
-  - "not working"
+description: "Fixes a bug by tracing the root cause, writing a failing test, then the minimal fix. Use when something is broken, crashing, erroring or 'not working' and the cause looks local."
 allowed-tools: Read, Grep, Glob, Edit, Write, Bash
 effort: low
 user-invocable: false
 ---
-
-> **AI-consumed reference.** Optimized for Claude to read during execution.
-> Human-readable explanation: see [docs/architecture/HIERARCHICAL_PLANNING.md](../../../docs/architecture/HIERARCHICAL_PLANNING.md)
-> or [docs/getting-started/](../../../docs/getting-started/) depending on topic.
-
 
 # Quick Bugfix
 

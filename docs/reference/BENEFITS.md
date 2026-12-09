@@ -61,7 +61,7 @@ audience: contributor
 
 ## Part 2 — Reasoning Quality
 
-### 2.1. Self-Consistency (`rules/workflow/self-consistency.md`, `skills/self-consistency/SKILL.md`)
+### 2.1. Self-Consistency (`skills/self-consistency/SKILL.md`)
 
 **What:** For ambiguous trade-off decisions, generate N=3 independent reasoning paths, take majority vote. Based on Wang et al. 2022.
 
@@ -77,7 +77,7 @@ audience: contributor
 
 ---
 
-### 2.2. Tree of Thoughts (`rules/workflow/tree-of-thoughts.md`, `skills/tree-of-thoughts/SKILL.md`)
+### 2.2. Tree of Thoughts (`skills/tree-of-thoughts/SKILL.md`)
 
 **What:** Explore branching solution space with breadth 3, depth 3. Evaluate each branch, prune weak ones, expand survivors. Based on Yao et al. 2023.
 
@@ -251,7 +251,7 @@ audience: contributor
 
 **What:** Rules split into Core (always) / Agent (per-agent) / Workflow (per-phase). Lazy load only what's needed.
 
-**How applied:** the 22 core rules are indexed every session (a ~300-token path table in CLAUDE.md); individual rule bodies load on demand when their topic comes up. Agent rules load when that agent activates. Workflow rules load when that phase runs.
+**How applied:** the core rules are indexed by path in `AGENTS.md`; individual rule bodies load on demand when their topic comes up. Agent rules load when that agent activates. Workflow rules load when that phase runs.
 
 **Why you need it:** Loading all 72 rule bodies every session would be ~41K tokens (measured: core ~13.5K, agent ~9.5K, workflow ~18K). Index-plus-on-demand loading keeps the always-on cost to the path index plus only the rules the task actually touches.
 

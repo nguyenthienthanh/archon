@@ -261,16 +261,16 @@ git reset --hard {COMMIT_HASH}
 
 ```bash
 # Start refactoring workflow
-refactor {TARGET_PATH}
+/run refactor {TARGET_PATH}
 
 # Generate only analysis
-refactor:analyze {TARGET_PATH}
+/run refactor {TARGET_PATH} — analysis only
 
 # Generate only this plan
-refactor:plan {TARGET_PATH}
+/run refactor {TARGET_PATH} — plan only
 
 # Quick refactor (skip approvals)
-refactor:quick {TARGET_PATH}
+/run just do: refactor {TARGET_PATH}
 
 # Run tests
 {TEST_COMMAND}

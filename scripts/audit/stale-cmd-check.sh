@@ -21,6 +21,12 @@
 
 set -euo pipefail
 
+# Byte-wise ranges. Under a UTF-8 locale, bash 3.2 (macOS) collates `[A-Z]` as
+# aAbB…zZ, so the `[A-Z]*) continue` guard in Pass C matched LOWERCASE words and
+# skipped nearly every bare command — the audit under-reported on a Mac and
+# nowhere else. C makes every [a-z]/[A-Z] below mean what it says.
+export LC_ALL=C
+
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 cd "$REPO_ROOT"
 
@@ -46,12 +52,22 @@ is_exempt() {
 # Build canonical slash-command set from archon-os/commands/*.md +
 # Claude Code built-ins (compact, clear, help, init, model, etc. — primitives
 # the runtime provides, not plugin commands).
-declare -A CANONICAL
+#
+# A newline-delimited string, not `declare -A`: associative arrays are bash 4+,
+# and macOS ships /bin/bash 3.2, where this script died on the declare.
+CANONICAL=$'\n'
 while IFS= read -r f; do
   name="$(basename "$f" .md)"
   [ "$name" = "README" ] && continue
-  CANONICAL["$name"]=1
+  CANONICAL="${CANONICAL}${name}"$'\n'
 done < <(find archon-os/commands -maxdepth 1 -name '*.md' 2>/dev/null)
+
+is_canonical() {
+  case "$CANONICAL" in
+    *$'\n'"$1"$'\n'*) return 0 ;;
+  esac
+  return 1
+}
 
 # Claude Code built-in slash commands (per docs.claude.com/claude-code).
 CLAUDE_BUILTINS=(
@@ -59,7 +75,7 @@ CLAUDE_BUILTINS=(
   model permissions plugin quit resume save status verbose version vim
 )
 for b in "${CLAUDE_BUILTINS[@]}"; do
-  CANONICAL["$b"]=1
+  CANONICAL="${CANONICAL}${b}"$'\n'
 done
 
 # Pre-v3.7 verb-syntax patterns (extended regex per row).
@@ -122,7 +138,7 @@ while IFS= read -r f; do
       cmd="${match#/archon-os:}"
       cmd="${cmd%%[^a-z0-9-]*}"  # truncate at first non-alphanum-dash
       [ -z "$cmd" ] && continue
-      if [ -z "${CANONICAL[$cmd]:-}" ]; then
+      if ! is_canonical "$cmd"; then
         emit "$f" "$lineno" "/archon-os:$cmd" "command not in archon-os/commands/"
       fi
     done < <(printf '%s\n' "$content" | grep -oE '/archon-os:[a-z][a-z0-9-]*' || true)
@@ -172,7 +188,7 @@ while IFS= read -r f; do
         context|reload-plugins|plugin|compact|clear|model|init|resume|cost|doctor|login|logout|config|memory|vim|terminal-setup|bug|review|pr-comments|add-dir|agents|status|export|hooks|permissions|privacy-settings|release-notes|todos|upgrade|usage) continue ;;
       esac
       # Verify against canonical
-      if [ -z "${CANONICAL[$cmd]:-}" ]; then
+      if ! is_canonical "$cmd"; then
         emit "$f" "$lineno" "/$cmd" "bare slash-command not in archon-os/commands/"
       fi
     done < <(printf '%s\n' "$content" | grep -oE '`[^`]+`' || true)

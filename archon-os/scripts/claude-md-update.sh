@@ -88,10 +88,27 @@ else
 fi
 
 # Update version in header
-PLUGIN_VERSION=$(grep -m1 'Version:' "$PLUGIN_DIR/CLAUDE.md" | sed 's/.*v//' | tr -d ' ')
-if [ -n "$PLUGIN_VERSION" ]; then
-    sed -i.tmp "s/Archon OS Version:.*/Archon OS Version:** $PLUGIN_VERSION/" "$PROJECT_CLAUDE"
-    rm -f "${PROJECT_CLAUDE}.tmp"
+#
+# The version comes from plugin.json — the single source of truth. It used to be
+# scraped from the plugin's CLAUDE.md, which is now a one-line pointer to
+# AGENTS.md and carries no version, so this step silently never ran.
+#
+# Only the version TOKEN is replaced. The old `s/Archon OS Version:.*/…/` ate
+# the rest of the line, so the template's footer
+#   **Archon OS Version:** X | **Generated:** <date>
+# lost its "| **Generated:**" half. And no `sed -i`: BSD and GNU disagree on its
+# argument, and `-i.tmp` parks a CLAUDE.md.tmp beside the user's file whenever
+# the script dies before the cleanup line. Filter to a mktemp file, then write
+# back through the original path (keeps a symlinked CLAUDE.md a symlink).
+. "$SCRIPT_DIR/lib/plugin-version.sh"
+PLUGIN_VERSION=$(archon_plugin_version "$PLUGIN_DIR" || true)
+if [[ "$PLUGIN_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]]; then
+    VERSION_TMP=$(mktemp "${TMPDIR:-/tmp}/claude-md-update.XXXXXX")
+    trap 'rm -f "$VERSION_TMP"' EXIT
+    sed -E "s/(Archon OS Version:\*\*[[:space:]]*)[^[:space:]|]+/\1${PLUGIN_VERSION}/" "$PROJECT_CLAUDE" > "$VERSION_TMP"
+    cat "$VERSION_TMP" > "$PROJECT_CLAUDE"
+else
+    print_warning "Could not read the plugin version from plugin.json — version line left as is"
 fi
 
 # Show diff

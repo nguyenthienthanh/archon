@@ -1,7 +1,3 @@
-> **AI-consumed reference.** Optimized for Claude to read during execution.
-> Human-readable explanation: see [docs/architecture/HIERARCHICAL_PLANNING.md](../../../docs/architecture/HIERARCHICAL_PLANNING.md)
-> or [docs/getting-started/](../../../docs/getting-started/) depending on topic.
-
 # Rule: Prompt Caching — Place Cache Breakpoints Intentionally
 
 **Priority:** HIGH
@@ -117,7 +113,7 @@ For short Quick tasks (1–2 turns), caching adds negligible value — the prefi
 
 ## Tie-Ins
 
-- `rules/core/context-management.md` — 3-tier compression is complementary to caching
+- `rules/core/context-economy.md` — 3-tier compression is complementary to caching
 - `rules/workflow/token-time-awareness.md` — caching feeds into budget math
 - `skills/run-orchestrator/SKILL.md` — long-running workflows benefit most
 - `rules/core/small-to-large-routing.md` — smaller models cache the same prefix cheaper

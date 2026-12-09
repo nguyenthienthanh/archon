@@ -1,16 +1,10 @@
 ---
 name: deep-debugging
-description: "Systematic debugging protocol for bugs that resist quick fixes. Use bisection, hypothesis trees, and scientific method when a bug isn't obvious from the stack trace. Goes beyond bugfix-quick for production-grade root cause analysis."
-when_to_use: "bug not obvious, intermittent failure, production issue, bisect, systematic debugging, hard bug, root cause analysis, deep debug, flaky test, heisenbug, race condition"
+description: "Systematic root-cause analysis with bisection and hypothesis trees. Use when a bug is intermittent, racy, flaky, production-only or has resisted a quick fix."
 allowed-tools: Read, Grep, Glob, Bash
 effort: high
 user-invocable: false
 ---
-
-> **AI-consumed reference.** Optimized for Claude to read during execution.
-> Human-readable explanation: see [docs/architecture/HIERARCHICAL_PLANNING.md](../../../docs/architecture/HIERARCHICAL_PLANNING.md)
-> or [docs/getting-started/](../../../docs/getting-started/) depending on topic.
-
 
 # Deep Debugging
 
@@ -81,7 +75,7 @@ If bug was introduced recently:
 git bisect start
 git bisect bad HEAD
 git bisect good <known-good-commit>
-git bisect run ./scripts/reproduce-bug.sh  # automated narrowing
+git bisect run ./reproduce.sh  # your own script: exits non-zero when the bug reproduces
 ```
 
 Bisection narrows to a single commit in O(log n) steps.

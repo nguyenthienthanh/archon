@@ -1,7 +1,3 @@
-> **AI-consumed reference.** Optimized for Claude to read during execution.
-> Human-readable explanation: see [docs/architecture/HIERARCHICAL_PLANNING.md](../../../docs/architecture/HIERARCHICAL_PLANNING.md)
-> or [docs/getting-started/](../../../docs/getting-started/) depending on topic.
-
 # Simplicity Over Complexity (Reuse First + YAGNI + KISS + DRY)
 
 **Priority:** Critical — **HARD rule.** Applies to every agent, every phase, every language.
@@ -22,6 +18,8 @@ reuse_ladder[5]{rung,look_in,example}:
   4,"Dependency already in package.json / lockfile","lodash, date-fns, zod, … — if it is installed, use it instead of re-implementing"
   5,"New dependency","Only with a stated reason, maintained + small + license OK, and the user's approval (installing needs one). Otherwise write it."
 ```
+
+Rungs 4–5, the usual established picks (folded in from the former `prefer-established-libraries` rule): utilities lodash / es-toolkit · dates date-fns / dayjs · validation zod / yup + validator · HTTP axios / ky · concurrency and retry p-limit / p-retry · state zustand / jotai · forms react-hook-form. For current, version-specific library docs query Context7 rather than recalling an API from memory. Custom code stays fine for domain logic no library covers, profiled hot paths, and trivial one-liners.
 
 **Before writing any non-trivial helper (parsing, date math, path handling, retry, debounce,
 deep-merge, validation, deep-equal, arg parsing, escaping, diffing), you MUST:**

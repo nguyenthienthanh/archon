@@ -1,7 +1,6 @@
 ---
 name: design-vision-loop
-description: "Vision feedback loop for UI — render the running UI, screenshot it across viewports + dark mode, run deterministic gates then a multimodal critique against the design system, and iterate until it passes. Use after building or changing a UI component/page, when asked to 'check the UI', make it 'look right', or verify a build matches a design spec / Stitch screen."
-when_to_use: "verify UI looks right, screenshot critique, iterate UI against design system, match a design spec / Figma / Stitch screen, responsive + dark-mode check, make it look designed"
+description: "Screenshots the running UI across viewports and dark mode, critiques it against the design system, iterates until it passes. Use when a UI was built or changed, or must match a design spec."
 user-invocable: false
 allowed-tools: Read, Grep, Glob, Bash
 ---

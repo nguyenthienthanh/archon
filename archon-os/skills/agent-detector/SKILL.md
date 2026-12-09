@@ -1,27 +1,23 @@
 ---
 name: agent-detector
-description: "CRITICAL: MUST run for EVERY message. Detects agent, complexity, AND model automatically. Without this, tasks route to wrong agents and use wrong models, degrading quality and wasting tokens."
-autoInvoke: true
-priority: highest
+description: "Picks the specialist agent, complexity level and model for a task from its keywords and project signals. Use when routing a task that is about to be implemented or dispatched to an agent."
 model: haiku
-triggers:
-  - "every message"
-  - "always first"
 allowed-tools: NONE
 user-invocable: false
 ---
 
 # Agent Detector
 
-**Runs FIRST for every message.**
+Run before implementing or dispatching a task. Questions and one-line edits need no routing — just do them.
 
 ## Complexity
 
 ```toon
-complexity[4]{level,criteria,approach}:
+complexity[5]{level,criteria,approach}:
+  Question,"Explain / compare / find — no change requested","Answer directly"
   Quick,"Single file / simple fix / clear scope","Direct implementation"
-  Standard,"2-5 files / feature / some unknowns","Scout then implement"
-  Deep,"6+ files / architecture / vague scope","run-orchestrator"
+  Standard,"2-5 files / feature / some unknowns","Scout then implement (run-orchestrator, standard flow)"
+  Deep,"6+ files / architecture / vague scope","run-orchestrator, deep flow"
   Project,"Multi-feature / multi-session / weight ≥ 3 on bridge heuristic AND no active plan","/archon-os:plan bootstrap then per-task /run anchored"
 ```
 

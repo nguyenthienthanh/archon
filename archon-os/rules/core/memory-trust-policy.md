@@ -1,7 +1,3 @@
-> **AI-consumed reference.** Optimized for Claude to read during execution.
-> Human-readable explanation: see [docs/architecture/HIERARCHICAL_PLANNING.md](../../../docs/architecture/HIERARCHICAL_PLANNING.md)
-> or [docs/getting-started/](../../../docs/getting-started/) depending on topic.
-
 # Rule: Memory Trust Policy
 
 **Category:** Core
@@ -98,6 +94,6 @@ retrieval_hierarchy[5]{source,cost,when}:
 ## Related
 
 - `rules/core/verification.md` — Fresh verification before claiming done
-- `rules/core/context-management.md` — Token optimization
+- `rules/core/context-economy.md` — Token optimization
 
 ---

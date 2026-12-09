@@ -1,7 +1,6 @@
 ---
 name: frontend-aesthetics
-description: "Anti-AI-slop taste layer for UI output — distinctive typography, dominant+accent color hierarchy, and implementation-matched polish. Use when building or restyling a UI/landing/component that should look designed rather than defaulted, or when the user asks for something 'beautiful', 'distinctive', 'less generic', or 'not another Tailwind template'."
-when_to_use: "make UI distinctive / beautiful / less generic, typography choice, color hierarchy, restyle a bland component, avoid AI-default look"
+description: "Taste layer for UI: distinctive typography, dominant-plus-accent colour hierarchy, matched polish. Use when a UI should look designed rather than generic, or the user asks for 'beautiful'."
 user-invocable: false
 ---
 

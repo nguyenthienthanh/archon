@@ -1,3 +1,8 @@
+---
+description: Design an API, a database schema or technical documentation before coding.
+argument-hint: "<api|db|doc> <subject>"
+---
+
 # Design Commands
 
 Design APIs, databases, and documentation before coding.

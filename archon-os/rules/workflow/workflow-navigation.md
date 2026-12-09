@@ -1,7 +1,3 @@
-> **AI-consumed reference.** Optimized for Claude to read during execution.
-> Human-readable explanation: see [docs/architecture/HIERARCHICAL_PLANNING.md](../../../docs/architecture/HIERARCHICAL_PLANNING.md)
-> or [docs/getting-started/](../../../docs/getting-started/) depending on topic.
-
 # Rule: Workflow Navigation
 
 **Priority:** HIGH
@@ -46,7 +42,7 @@ auto_skips[3]{phase,skip_when}:
   Any phase,User explicitly skipped
 ```
 
-Announce skips proactively. Users can unskip with "include phase N".
+Announce skips proactively. Users can unskip with "include phase N". Nothing else skips a phase — the single rule is `skills/run-orchestrator/SKILL.md` § Phase mask.
 
 ---
 

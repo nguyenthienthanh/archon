@@ -62,6 +62,82 @@ describe('verify-claim --hook (PostToolUse on Task)', () => {
   });
 });
 
+// The gate grades what a subagent REPORTED. The orchestrator's own prompt comes
+// back inside tool_response (and sits in tool_input), and a brief is full of
+// "always" / "never" / "cannot" by nature — grading it blocks the launch itself.
+describe('verify-claim --hook grades the agent result, never the echoed prompt', () => {
+  const BRIEF = 'Audit the ~34k always-loaded tokens. Never edit hooks.json. '
+    + 'Report anything that cannot be measured; a timeout is not a finding.';
+
+  it('does not block the launch acknowledgement of a background agent', () => {
+    const r = run(['--hook'], JSON.stringify({
+      tool_name: 'Agent',
+      tool_input: { description: 'Token audit', prompt: BRIEF, run_in_background: true },
+      tool_response: {
+        isAsync: true,
+        status: 'async_launched',
+        agentId: 'a1b2c3d4e5f6',
+        description: 'Token audit',
+        prompt: BRIEF,
+        outputFile: '/tmp/claude/tasks/a1b2c3d4e5f6.output',
+        canReadOutputFile: true,
+      },
+    }));
+    expect(r.stderr).toBe('');
+    expect(r.status).toBe(0);
+  });
+
+  it('does not block a launch acknowledgement delivered as plain text', () => {
+    const r = run(['--hook'], JSON.stringify({
+      tool_name: 'Agent',
+      tool_input: { prompt: BRIEF },
+      tool_response: 'Async agent launched successfully.\nagentId: a1b2c3d4e5f6\n'
+        + 'The agent is working in the background. It cannot be awaited; you will always be notified.\n'
+        + 'output_file: /tmp/claude/tasks/a1b2c3d4e5f6.output',
+    }));
+    expect(r.status).toBe(0);
+  });
+
+  it('ignores the prompt echoed beside a completed, properly scoped result', () => {
+    const r = run(['--hook'], JSON.stringify({
+      tool_name: 'Agent',
+      tool_input: { prompt: BRIEF },
+      tool_response: {
+        status: 'completed',
+        prompt: BRIEF,
+        agentId: 'a1b2c3d4e5f6',
+        content: [{ type: 'text', text: 'Measured 34,112 tokens across 9 files with `node scripts/count.cjs --all`.' }],
+        totalTokens: 1200,
+      },
+    }));
+    expect(r.status).toBe(0);
+  });
+
+  it('still blocks a completed result that over-generalises', () => {
+    const r = run(['--hook'], JSON.stringify({
+      tool_name: 'Agent',
+      tool_input: { prompt: 'Check whether slash commands run headless.' },
+      tool_response: {
+        status: 'completed',
+        prompt: 'Check whether slash commands run headless.',
+        agentId: 'a1b2c3d4e5f6',
+        content: [{ type: 'text', text: MOTIVATING_RESULT }],
+      },
+    }));
+    expect(r.status).toBe(2);
+    expect(r.stderr).toMatch(/does not accept/);
+    expect(r.stderr).toMatch(/max_turns_limit/);
+  });
+
+  it('still grades a finished text report that merely mentions an agent id and output file', () => {
+    const r = run(['--hook'], JSON.stringify({
+      tool_name: 'Agent',
+      tool_response: `${MOTIVATING_RESULT}\nA helper agent was launched earlier.\nagentId: a1b2c3\noutput_file: /tmp/x.output`,
+    }));
+    expect(r.status).toBe(2);
+  });
+});
+
 describe('verify-claim --gate (structured claim in, verdict out)', () => {
   it('emits the structured verdict with checks_not_possible for a blocked claim', () => {
     const r = run(['--gate', '--json'], JSON.stringify({
@@ -150,6 +226,11 @@ describe('toolResponseText — a tool_response is not always a string', () => {
     expect(toolResponseText('plain')).toBe('plain');
     expect(toolResponseText(undefined)).toBe('');
     expect(toolResponseText(null)).toBe('');
+  });
+
+  it('reads only result-bearing fields of an object, not whatever else it carries', () => {
+    expect(toolResponseText({ prompt: 'never do X', description: 'always', agentId: 'a1' })).toBe('');
+    expect(toolResponseText({ prompt: 'never do X', result: 'done: 3 files' })).toBe('done: 3 files');
   });
 });
 

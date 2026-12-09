@@ -1,21 +1,8 @@
 ---
 name: stitch-design
-description: Generate UI designs using Google Stitch AI with optimized prompts
-autoInvoke: false
-priority: medium
-triggers:
-  - "stitch"
-  - "AI design"
-  - "generate UI"
-  - "design with AI"
-  - "stitch design"
+description: "Generates UI designs with Google Stitch from optimised prompts. Use when the user asks for an AI-generated design, a Stitch screen, or UI generated from a description."
 user-invocable: false
 ---
-
-> **AI-consumed reference.** Optimized for Claude to read during execution.
-> Human-readable explanation: see [docs/architecture/HIERARCHICAL_PLANNING.md](../../../docs/architecture/HIERARCHICAL_PLANNING.md)
-> or [docs/getting-started/](../../../docs/getting-started/) depending on topic.
-
 
 # Skill: Google Stitch Design
 

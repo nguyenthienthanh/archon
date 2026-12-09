@@ -219,8 +219,9 @@ describe('scout-block', () => {
   });
 
   describe('findBlockedInCommand', () => {
-    it('blocks an access command that reads a blocked dir', () => {
-      expect(findBlockedInCommand('cat node_modules/react/package.json', DEFAULT_BLOCKED)).toBe('node_modules');
+    it('blocks an access command that scans a blocked dir', () => {
+      expect(findBlockedInCommand('ls node_modules/react', DEFAULT_BLOCKED)).toBe('node_modules');
+      expect(findBlockedInCommand('cat node_modules/react/*.json', DEFAULT_BLOCKED)).toBe('node_modules');
     });
 
     it('blocks cd into .git', () => {
@@ -228,7 +229,74 @@ describe('scout-block', () => {
     });
 
     it('checks every segment of a chained command', () => {
-      expect(findBlockedInCommand('git status; cat dist/app.js', DEFAULT_BLOCKED)).toBe('dist');
+      expect(findBlockedInCommand('git status; grep -r TODO dist/', DEFAULT_BLOCKED)).toBe('dist');
+    });
+
+    // An argument that EXCLUDES a directory is the opposite of visiting it.
+    // These used to be blocked, taking the whole compound command with them.
+    describe('exclusion arguments are not a visit', () => {
+      const allowed = [
+        "find . -name '*.cjs' -not -path '*/node_modules/*'",
+        "find . -name '*.cjs' ! -path './node_modules/*' ! -path './.git/*'",
+        "find . -type f \\! -path '*/dist/*'",
+        "find . -path ./node_modules/x -prune -o -name '*.js' -print",
+        "find . \\( -path ./dist/a -o -path ./build/b \\) -prune -o -type f -print",
+        'grep -rn TODO . --exclude-dir=./node_modules/',
+        'grep -rn TODO . --exclude-dir ./node_modules/',
+        "grep -rn TODO . --exclude='*/dist/*'",
+        "grep -rn TODO src -g '!**/node_modules/**'",
+      ];
+      it.each(allowed)('allows: %s', (cmd) => {
+        expect(findBlockedInCommand(cmd, DEFAULT_BLOCKED)).toBeNull();
+      });
+
+      it('still blocks a find that starts INSIDE a blocked dir, exclusions or not', () => {
+        expect(findBlockedInCommand("find ./node_modules/react -name '*.js' -not -path '*/dist/*'", DEFAULT_BLOCKED)).toBe('node_modules');
+      });
+
+      it('still blocks a find that selects a blocked dir with a positive -path', () => {
+        expect(findBlockedInCommand("find . -path '*/node_modules/*' -name package.json", DEFAULT_BLOCKED)).toBe('node_modules');
+      });
+
+      it('still blocks a recursive grep into a blocked dir', () => {
+        expect(findBlockedInCommand('grep -rn TODO ./dist/ --exclude-dir=maps', DEFAULT_BLOCKED)).toBe('dist');
+      });
+    });
+
+    // Reading ONE named file is not a scan. Build output is where the answer to
+    // "what did the bundler emit" lives, and it was unreachable.
+    describe('explicit single-file reads', () => {
+      it.each([
+        'cat dist/app.js',
+        'head -n 40 build/index.html',
+        'head -40 coverage/lcov.info',
+        'tail -c 2000 target/debug/build.log',
+        'cat "node_modules/react/package.json"',
+        'cat dist/app.js 2>/dev/null',
+      ])('allows: %s', (cmd) => {
+        expect(findBlockedInCommand(cmd, DEFAULT_BLOCKED)).toBeNull();
+      });
+
+      it('blocks a glob, a directory, or several files at once', () => {
+        expect(findBlockedInCommand('cat dist/*.js', DEFAULT_BLOCKED)).toBe('dist');
+        expect(findBlockedInCommand('head dist/', DEFAULT_BLOCKED)).toBe('dist');
+        expect(findBlockedInCommand('cat dist/a.js dist/b.js', DEFAULT_BLOCKED)).toBe('dist');
+        expect(findBlockedInCommand('tail -n 5 src/a.js build/b.js', DEFAULT_BLOCKED)).toBe('build');
+      });
+    });
+
+    describe('ls -d names a directory without listing it', () => {
+      it('allows ls -d on a blocked dir', () => {
+        expect(findBlockedInCommand('ls -d /repo/.git', DEFAULT_BLOCKED)).toBeNull();
+        expect(findBlockedInCommand('ls -ld ./node_modules/react', DEFAULT_BLOCKED)).toBeNull();
+        expect(findBlockedInCommand('ls --directory ./dist/assets', DEFAULT_BLOCKED)).toBeNull();
+      });
+
+      it('still blocks a plain or recursive listing', () => {
+        expect(findBlockedInCommand('ls /repo/.git', DEFAULT_BLOCKED)).toBe('.git');
+        expect(findBlockedInCommand('ls -la ./node_modules/react', DEFAULT_BLOCKED)).toBe('node_modules');
+        expect(findBlockedInCommand('ls -dR ./dist/assets', DEFAULT_BLOCKED)).toBe('dist');
+      });
     });
 
     // Stale-lock recovery: only the `cd` segment is an access command, and it
@@ -253,11 +321,17 @@ describe('scout-block', () => {
 
   describe('hook process', () => {
     it('blocks with exit 2 by default', () => {
-      expect(runHook({ command: 'cat node_modules/x/package.json' }).status).toBe(2);
+      expect(runHook({ command: 'ls node_modules/x' }).status).toBe(2);
     });
 
     it('ARCHON_SCOUT_BLOCK=false disables the hook', () => {
-      const r = runHook({ command: 'cat node_modules/x/package.json' }, { ARCHON_SCOUT_BLOCK: 'false' });
+      const r = runHook({ command: 'ls node_modules/x' }, { ARCHON_SCOUT_BLOCK: 'false' });
+      expect(r.status).toBe(0);
+    });
+
+    it('lets a compound command through when its only mention of a blocked dir is an exclusion', () => {
+      const r = runHook({ command: "cd /repo && find . -name '*.cjs' -not -path '*/node_modules/*' | head -20 && ls -d /repo/.git" });
+      expect(r.stderr).toBe('');
       expect(r.status).toBe(0);
     });
   });

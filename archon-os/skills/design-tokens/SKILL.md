@@ -1,7 +1,6 @@
 ---
 name: design-tokens
-description: "Generate a cohesive color-token system from ONE OKLCH brand hue — primary/secondary/background/foreground/muted/border with semantic light + dark, emitted as a Tailwind v4 @theme block or a CSS-variables fallback. Use when starting a design system, defining brand colors, setting up theming/dark-mode, or replacing scattered hardcoded colors with a derived palette."
-when_to_use: "design system setup, brand color palette, OKLCH tokens, dark mode theming, generate CSS variables / Tailwind @theme, single-hue palette"
+description: "Derives a light/dark colour-token system from one OKLCH brand hue, as a Tailwind v4 @theme block or CSS variables. Use when setting up brand colours, theming or dark mode."
 user-invocable: false
 ---
 

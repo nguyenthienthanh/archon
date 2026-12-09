@@ -1,3 +1,8 @@
+---
+description: Pre-v4 alias for /archon — plugin status, agents, metrics, learning, setup.
+argument-hint: "<status|agents|metrics|learn|setup|update|mcp> [args]"
+---
+
 # /af
 
 **Alias for `/archon`** — the pre-v4 name, kept so the command you have been typing since v1

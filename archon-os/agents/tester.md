@@ -117,7 +117,7 @@ Claims: `tests/`, `__tests__/`, `spec/`, test configs (`jest.config.*`, `vitest.
 
 ---
 
-**Full Reference:** `agents/reference/tester-patterns.md` (load on-demand when deep expertise needed)
+**Full Reference:** `docs/agents-reference/tester-patterns.md` (load on-demand when deep expertise needed)
 
 ---
 

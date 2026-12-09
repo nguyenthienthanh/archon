@@ -1,7 +1,3 @@
-> **AI-consumed reference.** Optimized for Claude to read during execution.
-> Human-readable explanation: see [docs/architecture/HIERARCHICAL_PLANNING.md](../../../docs/architecture/HIERARCHICAL_PLANNING.md)
-> or [docs/getting-started/](../../../docs/getting-started/) depending on topic.
-
 # Rule: Observer Agent — Runtime Loop & Budget Watchdog
 
 **Priority:** HIGH
@@ -13,7 +9,7 @@
 
 **A distinct "observer" role watches execution for loops, budget overruns, and stuck agents. The observer's only job is to notice problems — not to do the work.**
 
-The `lead` agent plays observer by default. No separate agent file needed; this is a role, not a process.
+The `lead` agent plays observer by default. No separate agent file needed; this is a role, not a process. This file is the single definition of who the observer is; `rules/workflow/three-role-dispatch.md` defines who may grade whom and points here.
 
 ---
 
@@ -64,7 +60,7 @@ User can review with `/run status --detailed`.
 
 ## Not a Separate Agent
 
-- No `agents/observer.md` file
+- No observer agent file exists
 - `lead` agent plays this role when orchestrating
 - When `lead` is busy (e.g., dispatching Phase 3), the observation role is embedded in the orchestrator skill itself
 - This avoids recursion (observer observing observer)

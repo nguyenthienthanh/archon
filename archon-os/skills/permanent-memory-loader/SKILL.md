@@ -1,8 +1,6 @@
 ---
 name: permanent-memory-loader
-description: "Loads permanent_memory.md summary lines (≤120 always-loaded tokens, hard cap 200). Surfaces durable wisdom from past Epics into the current session. Silent if .claude/memory/ does not exist."
-when_to_use: "Every Claude turn when .claude/memory/permanent_memory.md exists; loads section headers + 1-line summaries only, never the full body"
-autoInvoke: true
+description: "Loads the section headers and one-line summaries of .claude/memory/permanent_memory.md (hard cap 200 tokens), never the body. Use when starting work in a project that has that file."
 allowed-tools: Read, Glob
 effort: low
 user-invocable: false
@@ -10,7 +8,7 @@ user-invocable: false
 
 # Permanent Memory Loader
 
-Auto-invoke complement to `epic-summarizer`. Read-only.
+Read-side complement to `epic-summarizer`. Read-only.
 
 ## Behavior (in order)
 

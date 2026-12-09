@@ -106,7 +106,7 @@ Consolidated: `backend-expert.md` (backend patterns), `database-specialist.md` (
 
 ---
 
-**Full Reference:** `agents/reference/architect-patterns.md` (load on-demand when deep expertise needed)
+**Full Reference:** `docs/agents-reference/architect-patterns.md` (load on-demand when deep expertise needed)
 
 ---
 

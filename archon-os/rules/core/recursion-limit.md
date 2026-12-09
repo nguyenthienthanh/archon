@@ -1,7 +1,3 @@
-> **AI-consumed reference.** Optimized for Claude to read during execution.
-> Human-readable explanation: see [docs/architecture/HIERARCHICAL_PLANNING.md](../../../docs/architecture/HIERARCHICAL_PLANNING.md)
-> or [docs/getting-started/](../../../docs/getting-started/) depending on topic.
-
 # Rule: Recursion Limit — Break Loops Early
 
 **Priority:** CRITICAL
@@ -53,9 +49,9 @@ Before spawning any agent, check:
 - Before recursing, explicitly log the intent: "I'm calling X again because Y changed."
 - If "Y changed" is empty → stop, ask user.
 
-### At the hook level (if implemented)
+### At the hook level
 
-`hooks/recursion-guard.cjs` (future): counts spawn depth via env var `ARCHON_AGENT_DEPTH`. Refuses spawn at depth > 3. Plugin-level backstop.
+Not implemented. No hook counts spawn depth today; the orchestrator-level checks above are the only enforcement.
 
 ---
 

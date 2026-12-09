@@ -1,19 +1,8 @@
 ---
 name: api-designer
-description: "Designs RESTful APIs with endpoint naming, versioning strategies (URL path, header-based), pagination (offset and cursor), error response schemas, and OpenAPI conventions. Use when the user asks about REST API design, creating endpoints, URL structure, API versioning, status codes, Swagger, or OpenAPI specs."
-autoInvoke: false
-priority: medium
-triggers:
-  - "API design"
-  - "REST API"
-  - "endpoint design"
+description: "Designs REST APIs: endpoint naming, versioning, pagination, error schemas, OpenAPI. Use when designing or reviewing endpoints, URL structure, status codes or an OpenAPI/Swagger spec."
 user-invocable: false
 ---
-
-> **AI-consumed reference.** Optimized for Claude to read during execution.
-> Human-readable explanation: see [docs/architecture/HIERARCHICAL_PLANNING.md](../../../docs/architecture/HIERARCHICAL_PLANNING.md)
-> or [docs/getting-started/](../../../docs/getting-started/) depending on topic.
-
 
 # Skill: API Designer
 

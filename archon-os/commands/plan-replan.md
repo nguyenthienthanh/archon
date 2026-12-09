@@ -1,3 +1,8 @@
+---
+description: Force a replan of a plan node and its descendants (alias of /archon-os:plan replan).
+argument-hint: "<id> [--reason \"...\"] [--avoid <path-or-id>] [--force]"
+---
+
 # /archon-os:plan-replan &lt;id&gt;
 
 **Force replan of a node and all descendants.** Alias for `/archon-os:plan replan <id>` (v3.7.2+).
@@ -15,7 +20,7 @@
 ## Delegation
 
 ```bash
-bash archon-os/scripts/plans/replan-node.sh <ID> [--reason "..."] [--avoid <path-or-id>] [--force]
+bash "${CLAUDE_PLUGIN_ROOT}"/scripts/plans/replan-node.sh <ID> [--reason "..."] [--avoid <path-or-id>] [--force]
 ```
 
 The script:
@@ -27,6 +32,6 @@ The script:
 
 The caller (or `replanner` agent in Milestone B+) is then responsible for proposing the new subtree shape.
 
-Full protocol in `commands/plan.md`. Cannot replan `done|archived` — use `/archon-os:plan undo` first if you need to revert.
+Full protocol in `skills/plan-orchestrator/SKILL.md`. Cannot replan `done|archived` — use `/archon-os:plan undo` first if you need to revert.
 
 **Deprecation timeline:** soft-deprecated v3.7.2, warning v4.0, removed v5.0.
