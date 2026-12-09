@@ -14,9 +14,9 @@
   "performance": {
     "alwaysLoaded": "frontmatter name + description of skills, agents and commands (chars / 4)",
     "alwaysLoadedLines": 86,
-    "alwaysLoadedChars": 15228,
-    "alwaysLoadedTokens": 3807,
-    "frontmatterChars": { "skills": 8791, "agents": 2844, "commands": 3593 },
+    "alwaysLoadedChars": 15191,
+    "alwaysLoadedTokens": 3797,
+    "frontmatterChars": { "skills": 8775, "agents": 2831, "commands": 3585 },
     "savingsPercent": 97,
     "overheadPercent": 1,
     "runCost": {
