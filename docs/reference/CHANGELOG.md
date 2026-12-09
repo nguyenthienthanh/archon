@@ -1,5 +1,5 @@
 ---
-last_aligned_with: v4.0.0-alpha.6
+last_aligned_with: v4.0.0-alpha.7
 status: reference
 audience: contributor
 ---
@@ -11,6 +11,76 @@ All notable changes to Archon OS will be documented in this file.
 ---
 
 ## [Unreleased]
+
+## [4.0.0-alpha.7] - 2026-12-09 (Safer gates, 3x fewer hook processes, /run sized before it loads)
+
+### Security
+
+- **The MCP rate limit no longer blocks servers the plugin does not own.** `mcp-call-gate` limited
+  every `mcp__*` server through a `default` entry, with one counter per project shared by all
+  sessions; the 30th call to an unrelated browser server was refused, and refused calls kept
+  counting. It now limits only servers with their own `mcp_rate_limits` entry, counts per session,
+  and does not count blocked calls.
+- **The MCP audit log can no longer receive raw arguments.** When the sanitizer subprocess produced
+  nothing (timeout, no `bash` on PATH) the raw input, API keys included, was written to
+  `mcp-audit.jsonl`. Redaction now runs in-process (`sanitizeForAudit`); input it cannot sanitize
+  is logged as `[unsanitized-dropped]`.
+- **`phase-checkpoint` is opt-in and no longer commits to your branch.** It ran `git add -A` and
+  `git commit --no-verify` on the current branch in phases 2–4. It is now off unless
+  `ARCHON_CHECKPOINT` is set, and stores the snapshot under `refs/archon/checkpoints/` from a
+  temporary index; HEAD, the branch, the index and the working tree are untouched.
+- **Pre-flight checks the command, not its JSON envelope.** Quoted inside JSON, `rm -rf /` never sat
+  on a segment boundary and passed the allowlist. The private-key pattern starts with dashes, which
+  `grep` read as an option, so it never matched; it is now passed with `-e`.
+- **MCP servers are pinned to exact versions** in `.mcp.json` (they were `npx -y`, two at `@latest`).
+
+### Fixed
+
+- **The claim-scope gate graded the orchestrator's own prompt.** It flattened every field of an
+  Agent tool response, so a background launch that echoed a brief containing "always" or "never"
+  was blocked. It now reads only result fields and skips launch acknowledgements.
+- **`scout-block` blocked exclusions and single-file reads.** `find … -not -path '*/node_modules/*'`
+  and `ls -d .git` were refused. Exclusion arguments are no longer a visit, and `cat`/`head`/`tail`
+  of one concrete file is allowed; recursive scans stay blocked.
+- **`token-tracker` lost updates under concurrency** (40 parallel calls recorded 26). State is now an
+  append-only log per session.
+- **Plan mutations failed on stock macOS bash 3.2.** `validate-plan-tree.sh` used `mapfile`. Also
+  fixed: `grep -P` in `context-compress.sh` and CI, `mktemp` with a suffix in the visual scripts,
+  BSD-only `date -j` in `phase-transition.sh`, `${var^}` and `declare -A` on live paths, `stat`
+  flag order on Linux, and a `release.sh publish` crash on a stable version.
+- **Three tests failed on a developer machine** whenever the session exported `ARCHON_PROJECT_ROOT`;
+  `jest.setup.cjs` now strips inherited `ARCHON_*` variables.
+- **SessionStart no longer prints `hook exit 0`**, and its text and JSON outputs are merged into one
+  parseable object. A hook timeout of `5000` (seconds, not milliseconds) is now `10`.
+- **`dashboard.sh` and `measure-performance.sh` read the version from `plugin.json`** instead of a
+  hardcoded `3.7.0-rc.1` and a regex that dropped the prerelease suffix.
+
+### Changed
+
+- **Fewer hook processes per tool call: Edit 10 → 3, Bash 6 → 2, Read 4 → 2.** Bypassing commands
+  were folded into `dispatch.cjs` (which absorbed `learning-dispatch.cjs`), and the Tier-1 pre-flight
+  checks run in-process instead of through a bash + `jq` tree. Blocking time before an Edit fell
+  from about 270 ms to 95 ms on the benchmark machine. `scripts/perf/hook-bench.cjs` measures it and
+  a test ratchets the process count. Hooks registered: 54 → 52 (`rate-limit-check` removed).
+- **`/run` sizes the request first.** A question or a quick edit now exits before any file is read
+  or any state is written: 51,385 characters of instructions became 2,725. Standard runs read
+  16,686 and Deep runs 34,131. `commands/run.md` and `commands/plan.md` are short stubs;
+  `run-orchestrator` is a 139-line core plus per-flow files.
+- **`thinking-boost` and `prompt-reminder` now reach the model** (`additionalContext`); they used to
+  emit a user-facing `systemMessage` and stderr.
+- **Reference files no longer register as agents.** `agents/README.md` and `agents/reference/*`
+  moved to `docs/agents-reference/`; registered agent files: 25 → 15.
+- **`stats.json` measures what is really always in context** (frontmatter of skills, agents and
+  commands: 3,807 tokens, reported as 35,704 before) and adds `runCost`. The `generated` timestamp
+  is gone, so CI stops committing on every push to main.
+- All commands have `description` frontmatter; skill descriptions are ≤200 characters; unread
+  frontmatter fields (`autoInvoke`, `priority`, `triggers`) are removed. Rules: 73 → 69 after
+  removing duplicates of skills.
+
+### CI
+
+- macOS runner for jest; `bash -n` / `node --check` and a bash-3.2 lint over all scripts;
+  `shellcheck --severity=error`; a gate that every stated version matches `plugin.json`.
 
 ## [4.0.0-alpha.6] - 2026-11-18 (Machine-checked coding rules, stack rules at init, one-round rebuttal, −883 lines of dead code)
 

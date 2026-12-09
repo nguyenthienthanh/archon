@@ -1,7 +1,6 @@
 ---
 name: motion-design
-description: "Restrained, accessible web motion — Framer Motion declarative patterns and CSS-only staggered reveals for high-impact moments, always bundle-aware and reduced-motion-safe. Use when adding animation/transitions to a UI (entrance reveals, list stagger, page/route transitions, micro-interactions) or when motion feels janky, heavy, or gratuitous."
-when_to_use: "add animation / motion / transitions, entrance reveal, staggered list, page transition, micro-interaction, reduce motion, framer-motion bundle cost"
+description: "Restrained, accessible web motion: Framer Motion patterns and CSS-only staggered reveals, reduced-motion-safe. Use when adding animation or transitions, or when motion feels janky or heavy."
 user-invocable: false
 ---
 

@@ -1,7 +1,6 @@
 ---
 name: monorepo
-description: "Detect and navigate monorepos correctly. Use when working with repos containing multiple packages (pnpm/yarn/npm workspaces, Turborepo, Nx, Lerna). Ensures commands run in correct package scope, dependencies are routed properly, and cross-package changes are coordinated."
-when_to_use: "monorepo, workspace, turborepo, nx, lerna, pnpm workspace, multiple packages, cross-package, packages/ directory, workspace:*"
+description: "Runs commands in the right package and coordinates cross-package changes. Use when the repo has workspaces (pnpm, yarn, npm, Turborepo, Nx, Lerna, go.work) or a change spans packages."
 allowed-tools: Read, Grep, Glob, Bash
 paths:
   - "**/pnpm-workspace.yaml"
@@ -11,10 +10,6 @@ paths:
   - "**/go.work"
 user-invocable: false
 ---
-
-> **AI-consumed reference.** Optimized for Claude to read during execution.
-> Human-readable explanation: see [docs/architecture/HIERARCHICAL_PLANNING.md](../../../docs/architecture/HIERARCHICAL_PLANNING.md)
-> or [docs/getting-started/](../../../docs/getting-started/) depending on topic.
 
 
 # Monorepo Handling
@@ -113,4 +108,4 @@ pnpm --filter='...[HEAD^1]' test
 - `skills/framework-expert/SKILL.md` — your framework may have monorepo-specific integration
 - `skills/test-writer/SKILL.md` — test placement in monorepo (per-package vs shared test dir)
 - `rules/core/verification.md` — verify commands ran in the right scope (which tests actually executed?)
-- `commands/run.md` — run-orchestrator loads this skill when monorepo markers detected
+- `skills/run-orchestrator/SKILL.md` — loads this skill when monorepo markers are detected

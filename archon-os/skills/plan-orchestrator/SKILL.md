@@ -1,24 +1,18 @@
 ---
 name: plan-orchestrator
-description: "Route hierarchical-planning intents to the correct backing script. Use when the user invokes /archon-os:plan (with or without subcommand), mentions plan verbs (expand/next/replan/promote/archive/freeze/thaw/undo/status/conflicts), or types a plan-vocabulary bare word with .claude/plans/active.json present. Owns verb table, intent classifier, and 3-stage routing pipeline."
-when_to_use: "/archon-os:plan, /archon-os:plan-*, hierarchical planning verbs, bare-word routing while plan active, plan tree mutation, T0-T4 decomposition"
+description: "Routes plan-tree intents (bootstrap, expand, next, status, replan, promote, archive, undo, freeze, thaw, conflicts) to their scripts. Use when /archon-os:plan or a plan verb is invoked."
 allowed-tools: Read, Grep, Glob, Edit, Write, Bash
 effort: medium
 user-invocable: false
 ---
 
-> **AI-consumed reference.** Optimized for Claude to read during execution.
-> Human-readable explanation: see [docs/architecture/HIERARCHICAL_PLANNING.md](../../../docs/architecture/HIERARCHICAL_PLANNING.md)
-> or [docs/getting-started/](../../../docs/getting-started/) depending on topic.
-
-
 # Plan Orchestrator
 
-Single entry point for the 11-verb hierarchical-planning vocabulary. Routes user intent → backing script in `archon-os/scripts/plans/`. Replaces 10 separate command files with one consolidated dispatcher.
+Single entry point for the 11-verb hierarchical-planning vocabulary. Routes user intent → backing script, run as `bash "${CLAUDE_PLUGIN_ROOT}/scripts/plans/<script>" <remaining-args>`. Show the script's stdout verbatim; on a non-zero exit show stderr too and stop.
 
-**Owner command:** `commands/plan.md` (single user-facing command)
+**Owner command:** `commands/plan.md` (stub; this skill is the playbook)
 **Bare-word router:** `hooks/bare-word-router.cjs` (active-plan vocabulary)
-**Data model:** `.claude/plans/` per Tech Spec §6
+**Data model:** `.claude/plans/` — human explanation: `docs/architecture/HIERARCHICAL_PLANNING.md`
 
 ---
 
@@ -39,7 +33,7 @@ verbs[11]{verb,tier_in,tier_out,script,mutates_active_json}:
   conflicts,—,—,conflicts-scan.sh,false
 ```
 
-`bootstrap` is the unprefixed `/archon-os:plan` (no verb) — T0/T1/T2 interview. Every other verb requires an explicit target node ID or option flags.
+`bootstrap` is the unprefixed `/archon-os:plan` (no verb, no plan tree) — T0/T1/T2 interview; follow `bootstrap.md` in this folder (also consumes a pending bootstrap handed over by `/run`). Every other verb requires an explicit target node ID or option flags. Per-verb flags: `commands/plan-<verb>.md`.
 
 ---
 
@@ -199,7 +193,7 @@ These prefixes also bypass any confirmation prompts in the backing scripts (trea
 
 ## Disable mechanism
 
-- `ARCHON_PLAN_ROUTING_DISABLED=true` → skill exits early, `/archon-os:plan` falls back to direct script invocation per command file protocol.
+- `ARCHON_PLAN_ROUTING_DISABLED=true` → Stage 2 keyword routing is skipped; only an explicit verb (Stage 1) or a `/archon-os:plan-<verb>` alias dispatches.
 
 ---
 

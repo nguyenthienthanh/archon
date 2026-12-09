@@ -56,4 +56,4 @@ categories[7]{category,agents}:
 
 Auto-selected via task keywords, project tech stack, file types, and task content analysis.
 
-Manual: `agent:activate <name>` | `agent:list`
+Manual: `/archon agents` lists the roster; name an agent in the request to force it.

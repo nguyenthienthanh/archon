@@ -29,12 +29,8 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/dispatch.cjs\" scout-block research-write-guard '>pre-execute-load-plan-context' '>tool-call-tracer+CLAUDE_HOOK_PHASE=pre' pre-flight-validate"
-          },
-          {
-            "type": "command",
-            "async": true,
-            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/pre-dispatch-conflict-check.cjs\" 2>&1"
+            "timeout": 20,
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/dispatch.cjs\" 'pre-dispatch-conflict-check+&,?plan-active' scout-block research-write-guard '>pre-execute-load-plan-context' '>tool-call-tracer+CLAUDE_HOOK_PHASE=pre' pre-flight-validate 'commit-attribution+@Bash' ':project-context-reminder+@Write|Edit' 'security-critical-warn+@Write|Edit'"
           }
         ]
       },
@@ -44,15 +40,6 @@
           {
             "type": "command",
             "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/mcp-call-gate.cjs\""
-          }
-        ]
-      },
-      {
-        "matcher": "Bash",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/commit-attribution.cjs\""
           }
         ]
       },
@@ -71,14 +58,6 @@
         "hooks": [
           {
             "type": "command",
-            "command": "if ! compgen -G '.claude/project-contexts/*/project-config.yaml' > /dev/null 2>&1; then echo '💡 Reminder: Run project:init to create project context before generating code' >&2; fi"
-          },
-          {
-            "type": "command",
-            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/security-critical-warn.cjs\""
-          },
-          {
-            "type": "command",
             "async": true,
             "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/phase-checkpoint.cjs\" 2>&1"
           }
@@ -87,42 +66,22 @@
     ],
     "PostToolUse": [
       {
-        "matcher": "Write|Edit|Bash",
-        "hooks": [
-          {
-            "type": "command",
-            "async": true,
-            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/learning-dispatch.cjs\" 2>&1"
-          }
-        ]
-      },
-      {
-        "matcher": "Write|Edit",
-        "hooks": [
-          {
-            "type": "command",
-            "async": true,
-            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/dispatch.cjs\" '>lint-autofix' security-scan design-conformance auto-test-runner"
-          }
-        ]
-      },
-      {
         "matcher": "Bash|Read|Write|Edit|Glob|Grep|Task",
         "hooks": [
           {
             "type": "command",
             "async": true,
-            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/dispatch.cjs\" token-tracker '>post-execute-update-node' '>tool-call-tracer+CLAUDE_HOOK_PHASE=post'"
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/dispatch.cjs\" token-tracker '>post-execute-update-node' '>tool-call-tracer+CLAUDE_HOOK_PHASE=post' '>:learning+@Write|Edit|Bash' '>tdd-red-failure-tracker+@Bash' '>task-clear-model+@Task' '>json-toon-projector+@Read' '>feature-done-trigger-archive+@Write|Edit' '>session-reset-trigger+@Write|Edit' '>post-execute-conflict-rescan+@Write|Edit' '>run-deliverables-scaffold+@Write|Edit' 'code-map-digest+@Write|Edit,--post-tool-use' '>lint-autofix+@Write|Edit' 'security-scan+@Write|Edit' 'design-conformance+@Write|Edit' 'auto-test-runner+@Write|Edit'"
           }
         ]
       },
       {
-        "matcher": "Bash",
+        "matcher": "mcp__.*",
         "hooks": [
           {
             "type": "command",
             "async": true,
-            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/tdd-red-failure-tracker.cjs\" 2>&1"
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/json-toon-projector.cjs\" 2>&1"
           }
         ]
       },
@@ -131,37 +90,7 @@
         "hooks": [
           {
             "type": "command",
-            "async": true,
-            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/task-clear-model.cjs\" 2>&1"
-          },
-          {
-            "type": "command",
             "command": "node \"${CLAUDE_PLUGIN_ROOT}/scripts/verify-claim.cjs\" --hook"
-          }
-        ]
-      },
-      {
-        "matcher": "Edit|Write",
-        "hooks": [
-          {
-            "type": "command",
-            "async": true,
-            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/dispatch.cjs\" '>feature-done-trigger-archive' '>session-reset-trigger' '>post-execute-conflict-rescan' '>run-deliverables-scaffold'"
-          },
-          {
-            "type": "command",
-            "async": true,
-            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/code-map-digest.cjs\" --post-tool-use"
-          }
-        ]
-      },
-      {
-        "matcher": "Read|mcp__.*",
-        "hooks": [
-          {
-            "type": "command",
-            "async": true,
-            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/json-toon-projector.cjs\" 2>&1"
           }
         ]
       }
@@ -171,6 +100,7 @@
         "hooks": [
           {
             "type": "command",
+            "timeout": 10,
             "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/dispatch.cjs\" thinking-boost prompt-reminder"
           },
           {
@@ -219,7 +149,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/dispatch.cjs\" '>compact-handoff' '>rate-limit-check'"
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/dispatch.cjs\" '>compact-handoff'"
           },
           {
             "type": "command",
@@ -250,7 +180,7 @@
           {
             "type": "command",
             "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/post-compact.cjs\"",
-            "timeout": 5000
+            "timeout": 10
           }
         ]
       }

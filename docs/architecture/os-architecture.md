@@ -194,7 +194,7 @@ golden_rules[7]{rule,detail}:
 ## Related
 
 - `rules/core/memory-trust-policy.md` — Memory as hint + write discipline
-- `rules/core/context-management.md` — Token optimization + model selection
+- `rules/core/context-economy.md` — Token optimization, compaction, session boundaries
 - `CLAUDE.md` — Boot sequence + system config
 
 ---

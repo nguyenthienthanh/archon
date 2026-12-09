@@ -10,7 +10,10 @@ PLUGIN_DIR="${1:-archon-os}"
 echo "Archon OS Performance Report"
 echo "================================"
 echo "Date: $(date -u +%Y-%m-%dT%H:%M:%SZ)"
-echo "Version: $(grep '"version"' "$PLUGIN_DIR/.claude-plugin/plugin.json" | grep -oE '[0-9]+\.[0-9]+\.[0-9]+')"
+# Full version, prerelease suffix included: the old MAJOR.MINOR.PATCH-only grep
+# reported 4.0.0-alpha.6 as a finished 4.0.0.
+. "$(dirname "${BASH_SOURCE[0]}")/lib/plugin-version.sh"
+echo "Version: $(archon_plugin_version "$PLUGIN_DIR" || echo unknown)"
 echo ""
 
 # 1. Context overhead (exact line counts)

@@ -1,28 +1,8 @@
 ---
 name: self-improve
-description: "Full learning loop for the Archon OS plugin: analyze collected learning data from Supabase to identify success patterns, failure patterns, optimization opportunities, and agent performance trends, then apply learned improvements — update rules, adjust agent routing, modify workflow configurations, and generate knowledge base entries."
-autoInvoke: false
-priority: 30
-triggers:
-  - "/learn analyze"
-  - "/learn apply"
-  - "/archon learn analyze"
-  - "self improve"
-  - "apply improvements"
-  - "analyze learning data"
-  - "success patterns"
-  - "failure patterns"
-  - "agent performance trends"
-  - "optimization opportunities"
-  - "learning analysis"
-  - "pattern analysis"
+description: "Analyses collected learning data for success and failure patterns, then applies rule, routing and workflow improvements. Use when running /archon learn analyze or /archon learn apply."
 user-invocable: false
 ---
-
-> **AI-consumed reference.** Optimized for Claude to read during execution.
-> Human-readable explanation: see [docs/architecture/HIERARCHICAL_PLANNING.md](../../../docs/architecture/HIERARCHICAL_PLANNING.md)
-> or [docs/getting-started/](../../../docs/getting-started/) depending on topic.
-
 
 # Self-Improve Skill
 

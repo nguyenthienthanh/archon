@@ -1,16 +1,10 @@
 ---
 name: preflight-validator
-description: "On-demand wrapper over scripts/preflight/run-all.sh. Runs Tier 1 bash linters against a file, command, or arbitrary content. Returns 0 pass / 1 warn / 2 fail. Used by /archon-os:preflight check and contributors authoring custom hooks."
-when_to_use: "Before committing a markdown file, before piping risky shell content, when CI fails on pre-flight"
+description: "Runs the Tier 1 safety linters on a file, command or content; exit 0 pass, 1 warn, 2 fail. Use when checking a markdown file or risky shell command, or on /archon-os:preflight check."
 allowed-tools: Bash
 effort: low
 user-invocable: false
 ---
-
-> **AI-consumed reference.** Optimized for Claude to read during execution.
-> Human-readable explanation: see [docs/architecture/HIERARCHICAL_PLANNING.md](../../../docs/architecture/HIERARCHICAL_PLANNING.md)
-> or [docs/getting-started/](../../../docs/getting-started/) depending on topic.
-
 
 # Pre-flight Validator
 
@@ -66,8 +60,8 @@ exit_codes[3]{code,meaning,downstream_action}:
 ## Tie-Ins
 
 - **Spec:** §9.7, §20 (pre-flight)
-- **Script:** `archon-os/scripts/preflight/run-all.sh` — implementation
+- **Script:** `scripts/preflight/run-all.sh` — implementation
 - **Hook:** `hooks/pre-flight-validate.cjs` — primary auto-trigger
 - **Command:** `/archon-os:preflight` — user-facing entry
 - **Rule:** `rules/workflow/preflight-policies.md` — when, what, bypass policy
-- **Future (rc.1):** `archon-os/scripts/preflight/install-opa.sh` for Tier 2 OPA policies (optional)
+- **Not shipped:** Tier 2 (OPA policies) has no installer in this plugin; only Tier 1 runs.

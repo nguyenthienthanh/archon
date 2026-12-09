@@ -1,3 +1,8 @@
+---
+description: Compress a completed plan branch into a summary (alias of /archon-os:plan archive).
+argument-hint: "<id> [--summary-text \"...\"] [--force]"
+---
+
 # /archon-os:plan-archive &lt;id&gt;
 
 **Compress a completed branch.** Alias for `/archon-os:plan archive <id>` (v3.7.2+).
@@ -15,7 +20,7 @@
 ## Delegation
 
 ```bash
-bash archon-os/scripts/plans/archive-feature.sh <ID> [--summary-text "..."] [--force]
+bash "${CLAUDE_PLUGIN_ROOT}"/scripts/plans/archive-feature.sh <ID> [--summary-text "..."] [--force]
 ```
 
 The script:
@@ -26,8 +31,8 @@ The script:
 5. Sets target to `status: archived`, bumps revision.
 6. Appends `history.jsonl event=archive`.
 
-The `epic-summarizer` agent (Milestone C+) may be dispatched in lieu of inline `--summary-text` for richer summaries. T2 archival triggers session-reset prompt per Tech Spec §19 (Milestone C+).
+The `epic-summarizer` agent (Milestone C+) may be dispatched in lieu of inline `--summary-text` for richer summaries. T2 archival triggers the session-reset prompt (`rules/workflow/session-reset-policy.md`).
 
-Full protocol in `commands/plan.md`. Archive is one-way; `archived → *` is a forbidden state transition.
+Full protocol in `skills/plan-orchestrator/SKILL.md`. Archive is one-way; `archived → *` is a forbidden state transition.
 
 **Deprecation timeline:** soft-deprecated v3.7.2, warning v4.0, removed v5.0.

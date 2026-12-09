@@ -1,14 +1,6 @@
 ---
 name: code-reviewer
-description: "8-aspect evidence-based code review/audit (security, correctness, compatibility, architecture, error handling, test gaps, type safety, simplicity) built on Google eng-practices, OWASP Top 10:2025, CWE Top 25, SemVer. Every finding needs file:line + a concrete failure scenario. Use when the user asks to review/audit code, check a PR, review before merge, in TDD Phase 4, via /check review or /run review."
-autoInvoke: true
-priority: high
-triggers:
-  - "review code"
-  - "code review"
-  - "audit code"
-  - "before merge"
-  - "/check review"
+description: "Evidence-based 8-aspect code review; every finding needs file:line and a failure scenario. Use when asked to review or audit code or a PR, before merge, in TDD Phase 4, or via /check review."
 allowed-tools: Read, Grep, Glob, Bash
 effort: high
 user-invocable: false

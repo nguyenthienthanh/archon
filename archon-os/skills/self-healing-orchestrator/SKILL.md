@@ -1,16 +1,10 @@
 ---
 name: self-healing-orchestrator
-description: "Proposes patches for F2 (local-logic) and F3 (local-design) failures. NEVER applies without user approval. Confidence ≥0.7 to propose; below that, escalates raw findings. Counts toward replan_budget. Per-task: max 1; per-session: max 5."
-when_to_use: "On a F2 or F3 classification, after failure-classifier emits its verdict, before master-planner decides retry/replan/escalate"
+description: "Proposes, never applies, a patch for an F2/F3 failure when confidence ≥ 0.7; max 1 per task, 5 per session. Use when failure-classifier returns F2 or F3, before retry or replan."
 allowed-tools: Read, Glob, Grep
 effort: medium
 user-invocable: false
 ---
-
-> **AI-consumed reference.** Optimized for Claude to read during execution.
-> Human-readable explanation: see [docs/architecture/HIERARCHICAL_PLANNING.md](../../../docs/architecture/HIERARCHICAL_PLANNING.md)
-> or [docs/getting-started/](../../../docs/getting-started/) depending on topic.
-
 
 # Self-Healing Orchestrator
 

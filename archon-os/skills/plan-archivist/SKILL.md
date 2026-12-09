@@ -1,7 +1,6 @@
 ---
 name: plan-archivist
-description: "Compresses a completed plan-tree branch into .claude/plans/archive/{NODE_ID}.summary.md. Removes the original node files (preserved by checkpoint history). Reduces always-loaded surface area as features ship."
-when_to_use: "/archon-os:plan-archive <NODE_ID> — invoked after a T2 (Feature) reaches status: done AND epic-summarizer has finished distilling"
+description: "Compresses a finished plan branch into .claude/plans/archive/<id>.summary.md. Use when /archon-os:plan archive runs, after the feature is done and epic-summarizer has distilled it."
 allowed-tools: Read, Write, Glob, Bash
 effort: medium
 user-invocable: false

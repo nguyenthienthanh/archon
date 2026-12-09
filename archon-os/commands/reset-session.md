@@ -1,3 +1,8 @@
+---
+description: Distill the finished feature into permanent memory and offer a fresh session.
+argument-hint: "[--feature <id>] [--initiative <id>] [--dry-run] [--no-prompt]"
+---
+
 # /archon-os:reset-session
 
 **Distill the active Epic (T2 Feature) into permanent_memory and offer to start a fresh session.** Preserves history.jsonl, plan tree, conflict cache.

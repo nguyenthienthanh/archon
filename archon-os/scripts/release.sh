@@ -97,7 +97,10 @@ cmd_prepare() {
   # 4) CHANGELOG — stamp the first [Unreleased] heading as the new version and
   #    open a fresh empty [Unreleased] above it.
   grep -qE '^## \[Unreleased\]' "$CHANGELOG" || die "no '## [Unreleased]' heading in CHANGELOG"
-  subst "$CHANGELOG" "s/^## \[Unreleased\][^\n]*\n/## [Unreleased]\n\n## [$NEW] - $DATE ($TITLE)\n/m"
+  # The title goes in through the environment, not the perl source: a title with
+  # a "/" or "$" in it ended the s/// early and left the bump half applied.
+  RELEASE_HEADING="## [$NEW] - $DATE ($TITLE)" \
+    perl -0777 -i -pe 's/^## \[Unreleased\][^\n]*\n/"## [Unreleased]\n\n$ENV{RELEASE_HEADING}\n"/me' "$CHANGELOG"
 
   echo ""
   info "Changed files:"
@@ -111,6 +114,8 @@ cmd_prepare() {
   info "Running CI gates…"
   bash "$SCRIPT_DIR/ci/validate-counts.sh"      >/dev/null 2>&1 && ok "counts"       || die "validate-counts failed — run it directly to see why"
   node "$SCRIPT_DIR/ci/validate-hook-parity.cjs" >/dev/null 2>&1 && ok "hook-parity" || die "hook-parity failed"
+  # The bump above is exactly what this gate checks: any place still on $OLD fails here, not in CI.
+  node "$SCRIPT_DIR/ci/validate-version-refs.cjs" >/dev/null 2>&1 && ok "version-refs" || die "validate-version-refs failed — a file still states a version other than $NEW; run it directly to see which"
   bash "$SCRIPT_DIR/ci/validate-doc-maturity.sh" >/dev/null 2>&1 && ok "doc-maturity (non-blocking flags OK)" || true
 
   echo ""
@@ -152,9 +157,12 @@ cmd_publish() {
   case "$NEW" in *-*) PRE=(--prerelease); info "prerelease (has -suffix)";; esac
 
   info "Creating GitHub release…"
+  # ${PRE[@]+"${PRE[@]}"}: under `set -u`, bash < 4.4 (macOS /bin/bash 3.2)
+  # treats "${PRE[@]}" of an EMPTY array as unbound — so the first STABLE
+  # release would have died right here, after the tag was already pushed.
   printf '%s\n' "$NOTES" | gh release create "$TAG" \
     --title "$TAG$HEADLINE" \
-    "${PRE[@]}" \
+    ${PRE[@]+"${PRE[@]}"} \
     --notes-file - >/dev/null
   ok "release: $(gh release view "$TAG" --json url -q .url)"
 }

@@ -77,7 +77,13 @@ get_list() {
 # whichever `find` yielded first. resolve-node.sh returned the SNAPSHOT before
 # the live node, so a mutating caller that resolved then wrote would have
 # written into history and left the real node untouched — silently.
-mapfile -t ALL_NODES < <(find "${PLANS_DIR}" -name '*.md' \
+#
+# `while read`, not `mapfile`: mapfile is bash 4+, and macOS ships /bin/bash 3.2,
+# where it is "command not found" (exit 127) — which aborted every plan mutation.
+ALL_NODES=()
+while IFS= read -r _node_file; do
+    ALL_NODES+=("$_node_file")
+done < <(find "${PLANS_DIR}" -name '*.md' \
     -not -path '*/archive/*' -not -path '*/checkpoints/*' \
     -not -name 'README.md' -not -name 'INDEX.md' 2>/dev/null)
 NODE_COUNT=${#ALL_NODES[@]}

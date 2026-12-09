@@ -1,7 +1,3 @@
-> **AI-consumed reference.** Optimized for Claude to read during execution.
-> Human-readable explanation: see [docs/architecture/HIERARCHICAL_PLANNING.md](../../../docs/architecture/HIERARCHICAL_PLANNING.md)
-> or [docs/getting-started/](../../../docs/getting-started/) depending on topic.
-
 # Rule: Agent Namespacing (Plugin Agents)
 
 **Priority:** Critical
@@ -82,7 +78,7 @@ plugin_agent_ids[14]{id,role}:
   epic-summarizer,T2 done → permanent_memory
 ```
 
-Reference patterns under `agents/reference/` use the form `<prefix>:reference:<name>` (e.g., `archon-os:reference:architect-patterns` when the prefix resolves to `archon-os`).
+Only files directly under `agents/` with frontmatter are agents. The per-agent pattern references live in `docs/agents-reference/` — they are documents to Read, never a `subagent_type`.
 
 Built-in agents (no prefix, ever):
 

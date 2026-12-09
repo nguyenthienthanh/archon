@@ -1,22 +1,23 @@
 ---
 name: self-consistency
-description: "Generate N independent reasoning paths and vote on the answer. Use for architectural trade-offs, ambiguous design decisions, or when single-path reasoning risks locking onto the first plausible answer. Paper: Wang et al. 2022."
-when_to_use: "architectural trade-off, design decision, reason: sc, ambiguous trade-off, deep complexity design choice"
+description: "Runs three independent reasoning paths on one decision and takes the majority answer. Use when a deep-complexity design has an ambiguous trade-off (REST vs GraphQL…), or on 'reason: sc'."
 allowed-tools: Read, Grep, Glob, Bash
 effort: high
 user-invocable: false
 ---
 
-> **AI-consumed reference.** Optimized for Claude to read during execution.
-> Human-readable explanation: see [docs/architecture/HIERARCHICAL_PLANNING.md](../../../docs/architecture/HIERARCHICAL_PLANNING.md)
-> or [docs/getting-started/](../../../docs/getting-started/) depending on topic.
-
-
 # Self-Consistency
 
-For ambiguous design decisions with multiple plausible answers. Generate multiple independent paths, take the majority.
+For ambiguous design decisions with multiple plausible answers. Single-pass reasoning locks onto the first plausible answer; independent reruns expose that bias, and the majority winner is usually more robust (Wang et al. 2022).
 
-**Governed by:** `rules/workflow/self-consistency.md` (when / why)
+## When to Use
+
+- Phase 1 design with multiple valid approaches, Deep complexity
+- Architectural trade-off (REST vs GraphQL, monolith vs services…)
+- Ambiguous requirements that already passed prompt validation — SC cannot fix a bad prompt (`rules/core/prompt-validation.md`)
+- User added `reason: sc` / `reason: all` to `/run`
+
+**Cost:** 3 paths ≈ 3× base Phase 1 cost (~25K vs ~8K). Reserve for high-impact decisions. Orthogonal to `rules/workflow/collaborative-planning.md`; both can run in Phase 1.
 
 ---
 
@@ -122,7 +123,6 @@ Per `rules/core/no-assumption.md` — when paths disagree, ask rather than pick.
 
 ## Tie-Ins
 
-- `rules/workflow/self-consistency.md` — policy
-- `rules/workflow/tree-of-thoughts.md` — for branching exploration (different technique)
+- `skills/tree-of-thoughts/SKILL.md` — for branching exploration (different technique)
 - `rules/core/no-assumption.md` — when to escalate to user
 - `skills/chain-of-verification/SKILL.md` — verify the SC winner's facts

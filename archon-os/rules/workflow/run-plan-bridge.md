@@ -1,13 +1,8 @@
-> **AI-consumed reference.** Optimized for Claude to read during execution.
-> Human-readable explanation: see [docs/architecture/HIERARCHICAL_PLANNING.md](../../../docs/architecture/HIERARCHICAL_PLANNING.md)
-> or [docs/getting-started/](../../../docs/getting-started/) depending on topic.
-
 # Run ↔ Plan Bridge
 
-Auto-detect when `/archon-os:run` should anchor to an active hierarchical plan node, or when a task description warrants bootstrapping a plan first. The bridge is deterministic, non-destructive, and always user-overridable.
+Auto-detect when `/archon-os:run` should anchor to an active hierarchical plan node, or when a task description warrants bootstrapping a plan first. The bridge is deterministic, non-destructive, and always user-overridable. Human explanation: `docs/architecture/HIERARCHICAL_PLANNING.md`.
 
-**Owner skill:** `skills/run-orchestrator/SKILL.md` (Phase 1 setup, between agent-detector and Sprint Contract).
-**Owner command:** `commands/run.md` (declares the bridge runs after complexity routing).
+**Owner skill:** `skills/run-orchestrator/SKILL.md` — Step 0 (escalation) and Step 1 (anchor / idle). Standard and deep runs only; question and quick requests never reach the bridge.
 
 ---
 
@@ -24,9 +19,7 @@ states[3]{state,trigger,bridge_action}:
 
 ## Anchoring (state: plan_anchored)
 
-> **Critical contract — anchoring does NOT bypass the 5-phase TDD workflow.** The plan tree provides INPUTS to Phase 1 + Phase 2 (acceptance criteria, design notes, dependency hints). It does **not** replace either phase. Every anchored `/run` cycle executes Phase 1 → 2 → 3 → 4 → 5 against the task — no exceptions. Phase 2 (Test RED) is the most commonly-skipped phase under the misreading "the plan has acceptance criteria, why write failing tests?" Answer: acceptance criteria are intent; failing tests are executable contracts. Phase 2 converts one into the other. Skipping it is the bug this rule exists to prevent.
->
-> One `/run` = one task's full 5-phase cycle. A feature with 5 tasks needs 5 `/run` invocations (each auto-anchoring via `/archon-os:plan next`). The bridge wires the inputs; the user — or the future "iterate all tasks" autopilot — drives the loop.
+> **Anchoring never changes which phases run.** The plan tree feeds the run (acceptance criteria, design notes, dependency hints); it replaces no phase, and Test RED stays mandatory. The rule is stated once in `skills/run-orchestrator/SKILL.md` § Phase mask — the bridge only wires the inputs.
 
 When `.claude/plans/active.json#active.task` is set:
 
@@ -86,13 +79,13 @@ The suggestion is a 3-option prompt (v3.7.2+):
 >   `deep` — proceed with normal Deep flow (`escalation_declined: true` recorded in run-state)
 >   `details` — show the breakdown of which signals fired, re-ask
 
-Honor `proceed` (legacy alias for `deep`) immediately. Default to inline if no signals match. Phase C of v3.7.2 wires `run-orchestrator` to emit this prompt and consume the answer.
+Honor `proceed` (legacy alias for `deep`) immediately. Default to inline if no signals match. `run-orchestrator` Step 0 emits this prompt and consumes the answer.
 
-When the user picks `plan`, run-orchestrator writes `.claude/cache/pending-plan-bootstrap.json` then invokes `/archon-os:plan` — see "Pending bootstrap from /run escalation" section in `commands/plan.md` for the consumption schema.
+When the user picks `plan`, run-orchestrator writes `.claude/cache/pending-plan-bootstrap.json` then invokes `/archon-os:plan` — schema in `skills/run-orchestrator/operations.md` § Project handoff, consumption in `skills/plan-orchestrator/bootstrap.md`.
 
 ### Override prefixes (skip the heuristic)
 
-- `/run task: <desc>` — force task mode, skip escalation entirely (treat as Quick/Standard).
+- `/run task: <desc>` — force task mode, skip escalation entirely (size normally; never project).
 - `/run project: <desc>` — force project mode, skip ask (writes pending-plan-bootstrap.json and routes to `/archon-os:plan`).
 
 These bypass the heuristic; combine with `ARCHON_ESCALATION_DISABLED=true` for full per-session opt-out.
@@ -132,9 +125,8 @@ export ARCHON_ESCALATION_DISABLED=true          # disable just the escalation he
 
 ## Tie-Ins
 
-- **Skill:** `run-orchestrator` (consumes this rule in Phase 1 setup)
-- **Command:** `commands/run.md` (documents bridge in protocol)
+- **Skill:** `run-orchestrator` (consumes this rule in Steps 0 and 1)
+- **Command:** `commands/run.md` (size table and override prefixes)
 - **Command:** `commands/plan-next.md` (reverse-direction suggestion)
 - **Hook:** `plan-escalation-check.cjs` (UserPromptSubmit — enforces the weight-≥-3 escalation heuristic deterministically, even when `/run` isn't typed; respects `ARCHON_ESCALATION_DISABLED` / `ARCHON_RUN_PLAN_BRIDGE_DISABLED`)
 - **Hook:** `post-execute-update-node.cjs` (writes task status back to plan tree on Phase 5)
-- **Spec:** `docs/specs/ARCHON_V3.7.0_TECH_SPEC.md` §10.1, §13

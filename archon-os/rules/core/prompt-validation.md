@@ -1,7 +1,3 @@
-> **AI-consumed reference.** Optimized for Claude to read during execution.
-> Human-readable explanation: see [docs/architecture/HIERARCHICAL_PLANNING.md](../../../docs/architecture/HIERARCHICAL_PLANNING.md)
-> or [docs/getting-started/](../../../docs/getting-started/) depending on topic.
-
 # Rule: Prompt Validation — 6-Dimension Benchmark
 
 **Priority:** Critical
@@ -21,7 +17,7 @@ This rule pairs with `rules/core/no-assumption.md` — "never assume" is the pri
 
 | # | Dimension | What it answers | Example (present) | Example (missing) |
 |---|-----------|-----------------|-------------------|-------------------|
-| 1 | **Precondition** | What must be true before starting? | "After `project:init` has run, and branch is clean" | — |
+| 1 | **Precondition** | What must be true before starting? | "After `/project init` has run, and branch is clean" | — |
 | 2 | **Context** | What's the relevant background? | "Next.js 14 app, Tailwind, Supabase auth" | — |
 | 3 | **Requirement** | What does the user want done? | "Add JWT auth with refresh token rotation" | "Fix the thing" |
 | 4 | **Criteria** | How do we judge success? | "5 tests pass, 0 critical security findings, coverage ≥ 80%" | "Make it work" |

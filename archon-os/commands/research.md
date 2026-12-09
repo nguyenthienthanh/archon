@@ -1,3 +1,8 @@
+---
+description: Plan-only research — clarify the requirement, investigate, write and verify a plan. Writes no code.
+argument-hint: "<topic> | status | done | resume <slug>"
+---
+
 # /archon-os:research
 
 **Plan-only research.** Interview until the requirement is clear, research what the code and docs can answer, write a plan, have it verified, publish it. **Writes no code** — a hook enforces it.
@@ -134,7 +139,7 @@ Run scouts in parallel (one message, several Agent calls) when their questions a
 
 ### Lifecycle — pause, resume, close
 
-Same policy as `skills/run-orchestrator/SKILL.md` § *Subagent lifecycle — pause, resume, close* (subagent prompt cache lives 5 minutes; `SendMessage` resumes a finished subagent, `TaskStop` ends one):
+Same policy as `skills/run-orchestrator/flows/deep.md` § *Subagent lifecycle — pause, resume, close* (subagent prompt cache lives 5 minutes; `SendMessage` resumes a finished subagent, `TaskStop` ends one):
 
 ```toon
 lifecycle[3]{agent,between_rounds,closed_when}:

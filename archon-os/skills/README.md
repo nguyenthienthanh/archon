@@ -1,36 +1,23 @@
 # Archon OS Skills
 
-**Total Skills:** 42 (9 auto-invoking + 33 reference)
+**Total Skills:** see `stats.json` (generated — never hand-maintained here)
 **Format:** [TOON](https://github.com/toon-format/toon) (Token-Optimized)
 
 ---
 
-## Auto-Invoke Skills (9)
+## How skills load
 
-Skills with `autoInvoke: true` in frontmatter — fire on every message or matching intent. Target budget: ~3,150 tokens.
+Claude Code keeps only each skill's frontmatter `name` + `description` in context. A skill body is read when the model decides the description matches the task, or when a command or another skill names it. Nothing is "auto-invoked on every message": a description can make a skill likely to be picked, it cannot force it. Behaviour that must happen every time belongs in a hook.
 
-```toon
-auto_invoke[9]{name,priority,trigger,tokens}:
-  agent-detector,highest,ALWAYS — every message,~500
-  bugfix-quick,medium,Bug fixes / errors / crashes,~400
-  test-writer,medium,Test writing / TDD / coverage,~500
-  code-reviewer,high,Code review / after implementation,~450
-  code-simplifier,medium,Simplify / KISS / complexity,~300
-  plan-loader,high,.claude/plans/ exists in cwd,~400 (≤800 hard cap)
-  reasoning-trace-recorder,medium,active.task set during T4 execution,~250
-  extension-detector,medium,Repeated patterns or 'add a skill/rule for X' signals,~200
-  permanent-memory-loader,high,.claude/memory/permanent_memory.md exists,~120 (≤200 hard cap)
-```
+Frontmatter fields used here are the ones Claude Code reads: `name`, `description` (≤200 chars, "what it does. Use when …"), `allowed-tools`, `model`, `effort`, `context`, `paths`, `user-invocable`.
 
-**Note:** `run-orchestrator` is NOT auto-invoke — it fires when `/run` is typed or intent matches its `when_to_use` string (build feature, complex task, `fasttrack:` prefix). Listing it as auto-invoke would cause it to wastefully fire on every message.
-
-**New in v3.7.0-alpha (hierarchical planning):** `plan-loader` and `reasoning-trace-recorder` are silent on projects without `.claude/plans/` — zero overhead until users opt in via `/archon-os:plan`.
+`run-orchestrator` is loaded by `/run` for standard, deep and project-sized requests only — see `commands/run.md`.
 
 ---
 
-## Reference Skills (33)
+## Skills by area
 
-Loaded on-demand when triggered. (32 in the sections below + `run-orchestrator`, described in the note above.)
+The sections below describe the skills by area; they are not an exhaustive index (the directory listing is).
 
 ### Coverage — Deep Work (3)
 
@@ -140,7 +127,7 @@ reasoning[3]{name,technique,paper,when_fires}:
   chain-of-verification,"Draft + plan verifications + verify via tool + revise","Dhuliawala et al. 2023","P4 review (MANDATORY for factual claims)"
 ```
 
-See governing rules: `rules/workflow/{self-consistency,tree-of-thoughts,chain-of-verification}.md`.
+When, how and cost live in each skill. `rules/workflow/chain-of-verification.md` remains as a one-line pointer (Phase 4 mandate).
 
 ---
 
@@ -157,7 +144,7 @@ skills/[skill-name]/
 **Skills are NOT slash-typeable.** Every skill carries `user-invocable: false` in frontmatter — they're hidden from the `/` menu by design. This keeps the slash menu reserved for actionable commands.
 
 Skills are still triggered three ways:
-1. **AI auto-invoke on intent match** — describe what you want ("evaluate my prompts", "review this code") and Claude picks the matching skill
+1. **Intent match on the description** — describe what you want ("evaluate my prompts", "review this code") and Claude picks the matching skill
 2. **Explicit prompt mention** — "use the chain-of-verification skill on this report"
 3. **Internal invocation** — a `commands/` file or another skill calls into it (e.g., `/archon prompts` → `prompt-evaluator` skill)
 

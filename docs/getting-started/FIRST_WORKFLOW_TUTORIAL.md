@@ -14,7 +14,7 @@ A step-by-step walkthrough of a complete Archon OS workflow. Follow along in you
 
 - Archon OS installed (`/plugin list` shows archon-os)
 - A project with at least one source file
-- Recommended: run `project:init` first
+- Recommended: run `/project init` first
 
 ---
 

@@ -1,3 +1,8 @@
+---
+description: Reverse a freeze on a plan node (alias of /archon-os:plan thaw).
+argument-hint: "<id> [--partial] [--discard] [--grant-replan-budget N] [--force]"
+---
+
 # /archon-os:plan-thaw
 
 **Reverse a freeze.** Alias for `/archon-os:plan thaw <id>` (v3.7.2+).
@@ -16,7 +21,7 @@
 ## Delegation
 
 ```bash
-bash archon-os/scripts/plans/thaw-branch.sh <ID> [--partial] [--discard] [--grant-replan-budget N] [--force]
+bash "${CLAUDE_PLUGIN_ROOT}"/scripts/plans/thaw-branch.sh <ID> [--partial] [--discard] [--grant-replan-budget N] [--force]
 ```
 
 The script:
@@ -34,6 +39,6 @@ Compatibility check (git diff vs blocker's recorded artifacts per Tech Spec §21
 
 Companion: `/archon-os:plan freeze`, `/archon-os:plan replan`.
 
-Full protocol in `commands/plan.md`.
+Full protocol in `skills/plan-orchestrator/SKILL.md`.
 
 **Deprecation timeline:** soft-deprecated v3.7.2, warning v4.0, removed v5.0.

@@ -67,7 +67,13 @@ echo "  Output:   $OUTPUT"
 echo "  Threshold: ${THRESHOLD}%"
 
 # Create temporary Node.js script for Pixelmatch
-TEMP_SCRIPT=$(mktemp /tmp/pixelmatch-XXXXXX.js)
+# A private temp DIRECTORY, with the script inside it. `mktemp /tmp/x-XXXXXX.js`
+# is not portable: BSD mktemp (macOS) only randomises TRAILING X's, so a suffix
+# after them yields the literal, predictable /tmp/pixelmatch-XXXXXX.js — a file
+# anyone can pre-create, and "File exists" on the next run if cleanup was skipped.
+TEMP_DIR=$(mktemp -d "${TMPDIR:-/tmp}/pixelmatch.XXXXXX")
+trap 'rm -rf "$TEMP_DIR"' EXIT
+TEMP_SCRIPT="$TEMP_DIR/compare.js"
 
 cat > "$TEMP_SCRIPT" << NODESCRIPT
 const fs = require('fs');
@@ -131,9 +137,7 @@ set +e
 RESULT=$(node "$TEMP_SCRIPT" 2>&1)
 EXIT_CODE=$?
 set -e
-
-# Cleanup
-rm -f "$TEMP_SCRIPT"
+# Cleanup is the EXIT trap above.
 
 # Parse and display result
 if [ $EXIT_CODE -eq 2 ]; then

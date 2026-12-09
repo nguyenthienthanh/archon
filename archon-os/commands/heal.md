@@ -1,3 +1,8 @@
+---
+description: Diagnose a failed task and propose a safe patch; view, accept or decline proposals.
+argument-hint: "<diagnose|status|accept|decline|disable|enable> [id] [reason]"
+---
+
 # /archon-os:heal
 
 **Self-healing orchestration.** Diagnose F2/F3 failures, view proposals, accept/decline, disable.

@@ -1,22 +1,9 @@
 ---
 name: project-context-loader
-description: "Load project conventions and generate session context. Use EXPLICITLY when needed, not automatically."
-autoInvoke: false
-# TOKEN OPTIMIZATION: Disabled auto-invoke. Was causing ~15-25k tokens per session.
-# Invoke explicitly via /project context or when project context is truly needed.
-priority: high
-triggers:
-  - "/project context"
-  - "load project context"
-  - "load conventions"
+description: "Loads project conventions and generates session context (costs ~15–25K tokens). Use when explicitly asked — '/project context', 'load project context' — never automatically."
 allowed-tools: Read, Write, Grep, Glob, Bash
 user-invocable: false
 ---
-
-> **AI-consumed reference.** Optimized for Claude to read during execution.
-> Human-readable explanation: see [docs/architecture/HIERARCHICAL_PLANNING.md](../../../docs/architecture/HIERARCHICAL_PLANNING.md)
-> or [docs/getting-started/](../../../docs/getting-started/) depending on topic.
-
 
 # Project Context Loader
 

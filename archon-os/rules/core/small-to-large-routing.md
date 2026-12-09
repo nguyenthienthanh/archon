@@ -1,7 +1,3 @@
-> **AI-consumed reference.** Optimized for Claude to read during execution.
-> Human-readable explanation: see [docs/architecture/HIERARCHICAL_PLANNING.md](../../../docs/architecture/HIERARCHICAL_PLANNING.md)
-> or [docs/getting-started/](../../../docs/getting-started/) depending on topic.
-
 # Rule: Model Routing — Prefer the Session Model, Down-shift Only for Trivial Work
 
 **Priority:** HIGH
@@ -91,7 +87,7 @@ Resolution: per-agent / per-skill frontmatter `model:` field > session model. **
 ## Tie-Ins
 
 - `README.md` Per-Agent Model Override section — user-facing explanation
-- `rules/core/context-management.md` — model selection is part of context strategy
+- `rules/core/context-economy.md` — model selection is part of context strategy
 - `rules/workflow/token-time-awareness.md` — model choice is the biggest cost lever
 - `skills/agent-detector/SKILL.md` — implements `haiku`-floor + inherit-default routing
 - `rules/core/prompt-caching.md` — smaller models cache same prefix cheaper

@@ -190,9 +190,19 @@ stop_phase_timer() {
     local started_at=$(jq -r ".phases[\"$phase\"].started_at" "${WORKFLOW_STATE_FILE}")
     
     if [[ -n "$started_at" && "$started_at" != "null" ]]; then
-        local start_epoch=$(date -j -f "%Y-%m-%dT%H:%M:%SZ" "$started_at" "+%s" 2>/dev/null || echo "0")
-        local end_epoch=$(date +%s)
-        local duration=$((end_epoch - start_epoch))
+        # Same two-platform parse as scripts/statusline.sh: GNU `date -d` first,
+        # then BSD `date -j -f`. BSD-only meant Linux fell back to 0 and recorded
+        # duration = seconds since 1970. TZ=UTC on the BSD branch: -j -f ignores
+        # the literal Z and reads the value as LOCAL time, which skewed every
+        # macOS duration by the UTC offset. No parse at all ⇒ 0, never the epoch.
+        local start_epoch end_epoch duration=0
+        start_epoch=$(date -d "$started_at" +%s 2>/dev/null \
+            || TZ=UTC date -j -f "%Y-%m-%dT%H:%M:%S" "${started_at%%[+.Z]*}" +%s 2>/dev/null \
+            || echo "")
+        end_epoch=$(date +%s)
+        if [ -n "$start_epoch" ]; then
+            duration=$((end_epoch - start_epoch))
+        fi
         
         jq --arg phase "$phase" \
            --arg timestamp "$timestamp" \

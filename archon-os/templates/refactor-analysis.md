@@ -170,8 +170,8 @@
 ## 9. Next Steps
 
 1. **Review this analysis** - Approve or request changes
-2. **Generate implementation plan** - Run `refactor:plan {TARGET_PATH}`
-3. **Start TDD workflow** - Run `refactor {TARGET_PATH}` to begin
+2. **Generate implementation plan** - Run `/run refactor {TARGET_PATH} — plan only`
+3. **Start TDD workflow** - Run `/run refactor {TARGET_PATH}` to begin
 
 **Output location:** `.claude/logs/refactors/`
 

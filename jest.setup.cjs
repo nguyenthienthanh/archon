@@ -18,10 +18,16 @@
  * applyEnvCompat() against an explicit object, which this does not touch.
  */
 
-process.env.ARCHON_ENV_COMPAT_OFF = 'true';
-
-// Belt and braces: the bridge is off, but the legacy names themselves are still
-// inherited, and a hook that reads one directly would pick up the host's value.
+// The bridge only covers the legacy spellings. The canonical ARCHON_* names are
+// inherited just the same — the plugin's SessionStart hook exports two dozen of
+// them — and a hook that reads one directly picks up the host's value:
+// findProjectRoot() returns ARCHON_PROJECT_ROOT before it looks at anything, so
+// its marker-discovery tests failed in every shell opened by the plugin. Every
+// inherited name goes, in every spelling. This runs before any test file loads,
+// so a test that sets one deliberately (in the file, a beforeEach, or a child's
+// env) is unaffected; what is removed is only what the developer's shell leaked.
 for (const name of Object.keys(process.env)) {
-  if (name.startsWith('AF_') || name.startsWith('AURA_FROG_')) delete process.env[name];
+  if (/^(?:ARCHON|AF|AURA_FROG)_/.test(name)) delete process.env[name];
 }
+
+process.env.ARCHON_ENV_COMPAT_OFF = 'true';

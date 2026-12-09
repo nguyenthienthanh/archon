@@ -83,7 +83,9 @@ classify_role() {
             echo "service" ; return ;;
         *controller*|*Controller*)
             echo "controller" ; return ;;
-        *hook*|*Hook*|*use[A-Z]*)
+        # [[:upper:]], not [A-Z]: under a UTF-8 locale bash 3.2 (macOS) collates
+        # [A-Z] as aAbB…zZ, so "users.ts" / "house.ts" matched use[A-Z] as a hook.
+        *hook*|*Hook*|*use[[:upper:]]*)
             echo "hook" ; return ;;
         *store*|*Store*|*slice*|*Slice*)
             echo "state-management" ; return ;;

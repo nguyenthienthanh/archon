@@ -1,3 +1,8 @@
+---
+description: Run the pre-flight safety linters on a file or command, list policies, or bypass once.
+argument-hint: "<check|policies|bypass|status> [args]"
+---
+
 # /archon-os:preflight
 
 **Run pre-flight validation against the current tool context, manage policies, or bypass once.**

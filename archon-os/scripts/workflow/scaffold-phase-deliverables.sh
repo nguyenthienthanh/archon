@@ -69,8 +69,11 @@ scaffold_one() {
     # Minimal fallback: enough structure to be a real deliverable, not a stub.
     local title
     title="$(echo "$filename" | sed 's/\.md$//' | tr '[:upper:]_' '[:lower:] ')"
+    # Capitalise the first letter without `${title^}` — that is bash 4+, and on
+    # macOS's /bin/bash 3.2 it is a "bad substitution" that aborts the scaffold.
+    title="$(printf '%s' "${title:0:1}" | tr '[:lower:]' '[:upper:]')${title:1}"
     cat > "$target" <<EOF
-# ${title^}
+# ${title}
 
 > **Run:** \`${RUN_ID}\`
 > **Phase:** ${phase}

@@ -461,11 +461,18 @@ require_no_regression() {
 
 # ---------------------------------------------------------------------------
 # _stat_mtime <path>
-#   Portable mtime-in-epoch-seconds (BSD/macOS `stat -f`, GNU `stat -c`).
+#   Portable mtime-in-epoch-seconds (GNU `stat -c`, BSD/macOS `stat -f`).
 #   Echoes 0 if the path is gone. Internal helper for with_lock stale detection.
+#
+#   GNU FIRST — the order is the fix. On GNU, `stat -f` means "file SYSTEM
+#   status": `stat -f %m <path>` prints a multi-line filesystem block for <path>
+#   on stdout AND exits 1 (it cannot stat a file named "%m"), so the old
+#   BSD-first chain emitted that block followed by the real mtime, and the
+#   caller's $(( now - mtime )) was a syntax error on Linux. BSD stat has no
+#   `-c`, so there it fails with nothing on stdout and falls through cleanly.
 # ---------------------------------------------------------------------------
 _stat_mtime() {
-    stat -f %m "$1" 2>/dev/null || stat -c %Y "$1" 2>/dev/null || echo 0
+    stat -c %Y "$1" 2>/dev/null || stat -f %m "$1" 2>/dev/null || echo 0
 }
 
 # ---------------------------------------------------------------------------

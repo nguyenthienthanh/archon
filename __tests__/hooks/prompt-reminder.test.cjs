@@ -53,7 +53,9 @@ describe('prompt-reminder', () => {
   // Regression: Claude Code delivers the prompt as JSON on stdin, NOT via
   // CLAUDE_USER_PROMPT. Reading the env var alone left the prompt empty in
   // production, so the TDD reminder never fired. Spawn the hook the way the
-  // runtime does and assert the reminder reaches stderr.
+  // runtime does and assert the reminder reaches the MODEL: on UserPromptSubmit
+  // that is hookSpecificOutput.additionalContext. stderr with exit 0 — where it
+  // used to go — is shown to nobody.
   describe('end-to-end (stdin JSON — production path)', () => {
     function runHook(prompt) {
       return spawnSync('node', [HOOK], {
@@ -65,16 +67,78 @@ describe('prompt-reminder', () => {
       });
     }
 
-    it('emits the TDD reminder for a code prompt read from stdin', () => {
+    it('injects the TDD reminder as additionalContext for a code prompt', () => {
       const r = runHook('implement user login feature');
       expect(r.status).toBe(0);
-      expect(r.stderr).toContain('TDD');
+      expect(r.stderr).toBe('');
+      expect(JSON.parse(r.stdout)).toEqual({
+        hookSpecificOutput: { hookEventName: 'UserPromptSubmit', additionalContext: '💡 🧪 TDD: Write tests first' },
+      });
+    });
+
+    it('joins several reminders into one line', () => {
+      const out = JSON.parse(runHook('fix the password check').stdout);
+      expect(out.hookSpecificOutput.additionalContext).toBe('💡 🧪 TDD: Write tests first | 🔒 Security: Review before commit');
     });
 
     it('stays silent for a non-code prompt read from stdin', () => {
       const r = runHook('what time is it');
       expect(r.status).toBe(0);
-      expect(r.stderr).not.toContain('TDD');
+      expect(r.stdout).toBe('');
+      expect(r.stderr).toBe('');
+    });
+  });
+
+  // thinking-boost and prompt-reminder share the blocking UserPromptSubmit
+  // chain, so they share one stdout. Claude Code needs ONE JSON document.
+  describe('the UserPromptSubmit chain as registered in hooks.json', () => {
+    const fs = require('node:fs');
+    const os = require('node:os');
+    const hooksJson = require('../../archon-os/hooks/hooks.json');
+    const PLUGIN_ROOT = path.join(__dirname, '..', '..', 'archon-os');
+    let project;
+
+    beforeEach(() => {
+      project = fs.mkdtempSync(path.join(os.tmpdir(), 'prompt-chain-'));
+    });
+    afterEach(() => {
+      fs.rmSync(project, { recursive: true, force: true });
+    });
+
+    function runChain(prompt, env = {}) {
+      const blocking = hooksJson.hooks.UserPromptSubmit[0].hooks.filter((h) => !h.async);
+      expect(blocking).toHaveLength(1);
+      return spawnSync('bash', ['-c', blocking[0].command], {
+        cwd: project,
+        input: JSON.stringify({ hook_event_name: 'UserPromptSubmit', prompt }),
+        encoding: 'utf8',
+        env: { PATH: process.env.PATH, HOME: project, CLAUDE_PLUGIN_ROOT: PLUGIN_ROOT, ARCHON_PROJECT_ROOT: project, ...env },
+        timeout: 20000,
+      });
+    }
+
+    it('hands the model the thinking hint and the reminders in one JSON document', () => {
+      const r = runChain('implement the payment webhook');
+      expect(r.status).toBe(0);
+      expect(r.stderr).toBe('');
+      const out = JSON.parse(r.stdout);
+      expect(out.systemMessage).toBeUndefined();
+      expect(out.hookSpecificOutput.hookEventName).toBe('UserPromptSubmit');
+      const lines = out.hookSpecificOutput.additionalContext.split('\n');
+      expect(lines[0]).toMatch(/^Think extremely carefully\./); // "payment" is a critical pattern
+      expect(lines[1]).toBe('💡 🧪 TDD: Write tests first');
+    });
+
+    it('gives a plain question only the default thinking hint', () => {
+      const out = JSON.parse(runChain('what time is it').stdout);
+      expect(out).toEqual({
+        hookSpecificOutput: { hookEventName: 'UserPromptSubmit', additionalContext: 'Think step-by-step. Consider edge cases.' },
+      });
+    });
+
+    it('ARCHON_THINKING_BOOST=0 still switches the hint off, on its own', () => {
+      const out = JSON.parse(runChain('implement a parser', { ARCHON_THINKING_BOOST: '0' }).stdout);
+      expect(out.hookSpecificOutput.additionalContext).toBe('💡 🧪 TDD: Write tests first');
     });
   });
 });

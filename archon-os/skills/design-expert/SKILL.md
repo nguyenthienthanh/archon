@@ -1,23 +1,8 @@
 ---
 name: design-expert
-description: "UI/UX design expertise — component design, design system selection, responsive layout. Includes auto-detection from package.json and Context7 integration for library docs."
-autoInvoke: false
-priority: medium
-triggers:
-  - "design component"
-  - "design system"
-  - "component library"
-  - "Material UI"
-  - "Tailwind"
-  - "shadcn"
-  - "responsive layout"
+description: "UI/UX guidance: component design, design-system selection, responsive layout. Use when designing a component, choosing a component library (MUI, Tailwind, shadcn) or planning a layout."
 user-invocable: false
 ---
-
-> **AI-consumed reference.** Optimized for Claude to read during execution.
-> Human-readable explanation: see [docs/architecture/HIERARCHICAL_PLANNING.md](../../../docs/architecture/HIERARCHICAL_PLANNING.md)
-> or [docs/getting-started/](../../../docs/getting-started/) depending on topic.
-
 
 # Design Expert
 

@@ -1,3 +1,8 @@
+---
+description: Detect the project stack, initialise or refresh project context, inspect env, sync settings.
+argument-hint: "<init|status|refresh|detect|env|sync>"
+---
+
 # Project Commands
 
 Unified project management. Handles detection, initialization, configuration, context generation, and environment loading.

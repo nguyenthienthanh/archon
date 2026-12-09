@@ -94,7 +94,7 @@ When working as a teammate, devops claims:
 
 ---
 
-**Full Reference:** `agents/reference/devops-patterns.md` (load on-demand when deep expertise needed)
+**Full Reference:** `docs/agents-reference/devops-patterns.md` (load on-demand when deep expertise needed)
 
 ---
 

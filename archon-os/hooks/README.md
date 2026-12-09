@@ -22,6 +22,72 @@ Referenced in plugin.json:
 
 ---
 
+## How hooks are launched — one process per event
+
+Every command in `hooks.json` is a process Claude Code starts, and each `node`
+start costs ~90 ms before the hook's own 0–10 ms of work. So hooks are not
+registered one command each: `hooks/dispatch.cjs` runs a whole chain inside one
+process, and each event launches **at most one blocking and one async process**.
+
+| Per tool call (Pre + Post) | Processes |
+|---|---|
+| Edit / Write | 3 — blocking chain · `phase-checkpoint` (async) · PostToolUse chain (async) |
+| Bash, Read, Grep, Glob | 2 — blocking chain · PostToolUse chain (async) |
+| User prompt | 2 — one blocking, one async |
+
+A chain member is a **spec**: `[>]name[+item,item,…]`
+
+| Part | Meaning |
+|---|---|
+| `>` | merge the script's stderr into stdout (the old `2>&1`) |
+| `KEY=VAL` | env for this script only |
+| `@Write\|Edit` | run only when the tool matches — same syntax as a `hooks.json` matcher |
+| `--flag` | an argv entry for the script |
+| `&` | start it as a detached background process and do not wait |
+| `?guard` | run only if the named guard says there is work (`plan-active`) |
+| `:name` | a built-in of the dispatcher (`:learning`, `:project-context-reminder`) |
+
+**Adding a hook:** add a spec to the chain of its event — do not add a new
+`hooks.json` command. A hook is dispatchable if it ends with
+`if (require.main === module) main()` and reads its payload through
+`lib/safe-stdin.cjs` (or `lib/hook-runtime.cjs`). Each hook still fails alone
+(one throwing or exiting never stops the next) and keeps its own
+`ARCHON_*_DISABLED` switch. `ARCHON_DISPATCH_DISABLED=1` falls back to one
+process per script.
+
+**One stdout per chain.** Hooks in a chain share a stdout, and Claude Code
+needs it to be either plain text or ONE JSON object. The dispatcher collects
+each hook's output and, when plain text and JSON (or several JSON objects)
+meet, writes a single object: `systemMessage` and
+`hookSpecificOutput.additionalContext` are concatenated, other keys are
+first-wins. The 10,000-character cap on a hook's output is therefore shared by
+the chain — which is why `compact-handoff --resume` and
+`code-map-digest --session-start`, which each budget against the whole cap,
+stay their own SessionStart commands.
+
+**Still standalone, and why:** `mcp-call-gate` and `verify-claim --hook` (the
+only blocking command for their matcher), `task-track-model` /
+`phase-checkpoint` / `json-toon-projector` on `mcp__.*` (the only async command
+for their matcher), `context-auto-refresh` (reads `process.stdin` events and
+would run twice under the dispatcher) with `session-metrics` beside it on Stop.
+
+**One background process the table does not show:** `pre-dispatch-conflict-check`
+must not block, so the blocking chain starts it detached (`&`) — but only when
+`.claude/plans/active.json` exists (`?plan-active`), which is the hook's own
+first test. With an active plan tree, each tool call costs one more process.
+
+**Measuring and guarding it:**
+
+```bash
+node archon-os/scripts/perf/hook-bench.cjs            # processes + median ms per event
+node archon-os/scripts/perf/hook-bench.cjs --count-only
+```
+
+The `hook-fanout` jest suite (repo-level `__tests__`) reads `hooks.json` and
+fails when an event exceeds its process budget.
+
+---
+
 ## Active Hooks (45 Total)
 
 > **v3.7.0 additions:** alpha.1: `pre-execute-load-plan-context.cjs`, `session-start-restore-active.cjs`. alpha.2: `post-execute-update-node.cjs`, `tdd-red-failure-tracker.cjs`, `tool-call-tracer.cjs`. alpha.3: `jira-auto-fetch.cjs`. alpha.4: `feature-done-trigger-archive.cjs`, `session-reset-trigger.cjs`, `json-toon-projector.cjs`. beta.1: `pre-flight-validate.cjs`. beta.2: `pre-dispatch-conflict-check.cjs`, `post-execute-conflict-rescan.cjs`, `pending-confirm-timeout.cjs`. **rc.1: `mcp-call-gate.cjs`** — PreToolUse on `mcp__.*` enforces per-agent allowlist + rate limits, writes sanitized audit to `<security-dir>/mcp-audit.jsonl` (resolved by `hooks/lib/security-dir.cjs`).
@@ -244,8 +310,13 @@ Hook: ⚠️ Blocked: Potentially destructive command detected
 
 **Example:**
 ```
-💡 Reminder: Run project:init to create project context before generating code
+💡 Reminder: Run /project init to create project context before generating code
 ```
+
+Runs inside the blocking PreToolUse chain as the dispatcher built-in
+`:project-context-reminder` (it was an inline bash `compgen` in `hooks.json`).
+The project root is resolved the way every other hook resolves it, not from
+the directory the hook happened to start in.
 
 ---
 
@@ -270,6 +341,53 @@ Hook: 🔴 [CRITICAL] This file likely contains secrets. Verify it is NOT commit
 ```
 
 **Script:** `hooks/security-critical-warn.cjs`
+
+---
+
+### 3c. PreToolUse - Phase Checkpoint — OPT-IN, default OFF
+**When:** Before Write or Edit, while the workflow is in phase 2, 3 or 4 (async, once per workflow phase)
+
+**Env gate:** `ARCHON_CHECKPOINT` — default **OFF**. Unset / `""` / `0` / `false` / `off` / `no` ⇒ the hook
+does nothing. Any other value turns it on. (Legacy `AF_CHECKPOINT` is honoured through `lib/env-compat.cjs`.)
+
+**Actions (when ON):**
+- ✅ Saves the working tree (every file that is not ignored, tracked or not) as a commit object under
+  `refs/archon/checkpoints/pre-phase-<N>-<YYYYMMDD>T<HHMMSS>Z`
+- ✅ Builds the tree in a throwaway index (`GIT_INDEX_FILE`) — your index, staged changes and
+  `index.lock` are not touched
+- ❌ Does **not** commit to your branch, move `HEAD`, run `git add -A` on your index, or run/bypass commit hooks
+
+**Why opt-in:** the snapshot includes any secret file that is not in `.gitignore`. It stays in the local
+object store (a plain `git push` does not send `refs/archon/*`), but it is there until the ref is deleted.
+
+**Using a checkpoint:**
+```bash
+git for-each-ref refs/archon/checkpoints            # list
+git diff <ref>                                      # what changed since
+git restore --source=<ref> --worktree -- .          # roll the working tree back
+git update-ref -d <ref>                             # discard
+```
+
+**Script:** `hooks/phase-checkpoint.cjs`
+
+---
+
+### 3d. PreToolUse - MCP Call Gate
+**When:** Before any `mcp__*` tool call
+
+**Actions:**
+- ✅ Per-agent allowlist from agent frontmatter `mcp_servers:` (not declared ⇒ all allowed) — violation exits 2
+- ✅ Rate limit **only** for servers named in `plugin.json#mcp_rate_limits`; other MCP servers (your own,
+  other plugins') are never counted or blocked. Soft warning at 80%, block (exit 2) at 100%
+- ✅ Counters are per session (stdin `session_id`) in `.claude/logs/.mcp-rate-counter.json`
+  (`{ "sessions": { "<id>": … } }`); a refused call is not counted, so retrying does not prolong a block
+- ✅ Audit row per call in `<security-dir>/mcp-audit.jsonl`. Arguments are redacted in-process
+  (secret-named keys, bearer/API-token shapes, strings over 1024 chars); arguments that cannot be
+  redacted are logged as `{"_raw":"[unsanitized-dropped]"}` — raw arguments are never written
+
+**Disable audit only:** `ARCHON_MCP_AUDIT_DISABLED=true` (allowlist and rate limits still apply)
+
+**Script:** `hooks/mcp-call-gate.cjs`
 
 ---
 
@@ -444,7 +562,7 @@ Hook: 🟠 Token usage: ~145K / 200K (72%) [HIGH]
       Consider /compact with focus instructions
 ```
 
-**Cache:** `.claude/cache/token-tracker.json`
+**Cache:** `.claude/cache/token-tracker-<session>.jsonl` (append-only, one per session; pruned after 24h)
 **Script:** `hooks/token-tracker.cjs`
 
 ---
@@ -495,6 +613,11 @@ Hook: 🟠 Token usage: ~145K / 200K (72%) [HIGH]
 ```
 💡 🧪 TDD: Write tests first | 🔒 Security: Review before commit
 ```
+
+**Channel:** the reminder is for the model, so it is emitted as
+`hookSpecificOutput.additionalContext` (stderr with exit 0 reaches nobody).
+`thinking-boost.cjs` shares the chain and the channel; the dispatcher joins
+both into one JSON object.
 
 **Script:** `hooks/prompt-reminder.cjs`
 
@@ -769,7 +892,8 @@ updateLearnedRulesMD()   // Regenerate the learned-rules.md file
 **Location:** `hooks/lib/reflection-queue.cjs`
 
 A durable, crash-safe on-disk queue for post-session reflections. Wired
-additively into `learning-dispatch.cjs`: when the gate is ON, each PostToolUse
+additively into the dispatcher's `:learning` built-in (`hooks/dispatch.cjs`,
+formerly `learning-dispatch.cjs`): when the gate is ON, each PostToolUse
 dispatch appends a reflection payload; when OFF (the default) the enqueue call
 is a silent no-op and **nothing** changes.
 
@@ -881,7 +1005,7 @@ Response to User
 ## Hook Summary Table
 
 ```toon
-hooks[32]{event,name,purpose}:
+hooks[31]{event,name,purpose}:
   SessionStart,Environment Injection,Auto-detect project and inject env vars
   SessionStart,Firebase Cleanup,Clean up firebase-debug.log if not configured
   SessionStart,Workflow Edit Detection,Detect user edits to workflow files
@@ -911,7 +1035,6 @@ hooks[32]{event,name,purpose}:
   TaskCompleted,Task Completion Validator,Validate teammate task completion (Agent Teams)
   SessionStart,Test Pattern Extractor,Extract test conventions from recent test files
   Stop,Compact Handoff + Metrics,Auto-save workflow state + session metrics
-  Stop,Rate Limit Reminder,Remind to check /usage for API rate limits
   Stop,Context Auto-Refresh,Regenerate stale project-context snapshot (debounced; FEAT-008)
   PreCompact,Pre-Compact State Save,Save workflow state before auto-compact
 ```

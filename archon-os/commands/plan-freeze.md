@@ -1,3 +1,8 @@
+---
+description: Freeze a plan node and its descendants (alias of /archon-os:plan freeze).
+argument-hint: "<id> [--reason \"...\"] [--conflict <CID>] [--force]"
+---
+
 # /archon-os:plan-freeze
 
 **Manually freeze a plan node, cascading to descendants.** Alias for `/archon-os:plan freeze <id>` (v3.7.2+).
@@ -15,7 +20,7 @@
 ## Delegation
 
 ```bash
-bash archon-os/scripts/plans/freeze-branch.sh <ID> [--reason "..."] [--conflict <CID>] [--force]
+bash "${CLAUDE_PLUGIN_ROOT}"/scripts/plans/freeze-branch.sh <ID> [--reason "..."] [--conflict <CID>] [--force]
 ```
 
 The script:
@@ -30,6 +35,6 @@ The script:
 
 Companion: `/archon-os:plan thaw` (reverse), `/archon-os:plan conflicts list` (find blocker IDs).
 
-Full protocol in `commands/plan.md`.
+Full protocol in `skills/plan-orchestrator/SKILL.md`.
 
 **Deprecation timeline:** soft-deprecated v3.7.2, warning v4.0, removed v5.0.

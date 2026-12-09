@@ -2,8 +2,13 @@
 /**
  * UserPromptSubmit Hook - Silently enhance Claude's reasoning depth
  *
+ * Fires: UserPromptSubmit
  * Injects thinking-level hints based on detected task complexity.
- * Hints appear as system messages via JSON output.
+ *
+ * The hint is for the MODEL, so it is emitted as
+ * hookSpecificOutput.additionalContext. It used to be `systemMessage`, which
+ * Claude Code shows to the user and never hands to the model — the hint
+ * reached the one party it was not written for.
  *
  * Levels:
  *   0 - Disabled (quick tasks: typo, rename)
@@ -78,7 +83,9 @@ function main() {
 
   // Inject hint
   if (level > 0 && THINKING_HINTS[level]) {
-    const result = { systemMessage: THINKING_HINTS[level] };
+    const result = {
+      hookSpecificOutput: { hookEventName: 'UserPromptSubmit', additionalContext: THINKING_HINTS[level] },
+    };
     console.log(JSON.stringify(result));
   }
 

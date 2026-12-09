@@ -1,22 +1,26 @@
 ---
 name: chain-of-verification
-description: "Draft → generate verification questions → answer independently via tools → revise. Catches hallucinated facts in reports and reviews. MANDATORY for Phase 4 security/test claims. Paper: Dhuliawala et al. 2023."
-when_to_use: "phase 4 review, security audit conclusions, test coverage claims, documentation with specific file or line references, reason: cove, before approval gate"
+description: "Re-checks a draft's factual claims with tools before it is reported. Use when a review, audit or report asserts test results, coverage, security findings or file/line facts, or on 'reason: cove'."
 allowed-tools: Read, Grep, Glob, Bash
 effort: high
 user-invocable: false
 ---
 
-> **AI-consumed reference.** Optimized for Claude to read during execution.
-> Human-readable explanation: see [docs/architecture/HIERARCHICAL_PLANNING.md](../../../docs/architecture/HIERARCHICAL_PLANNING.md)
-> or [docs/getting-started/](../../../docs/getting-started/) depending on topic.
-
-
 # Chain-of-Verification
 
-Catch hallucinations by forcing the model to verify its own claims via tools.
+Catch hallucinations by forcing the model to verify its own claims via tools: **Draft → Plan verifications → Execute verifications → Revise** (Dhuliawala et al. 2023).
 
-**Governed by:** `rules/workflow/chain-of-verification.md` (when / why — MANDATORY in Phase 4)
+## When to Apply
+
+| Situation | Apply CoVe? |
+|-----------|:----------:|
+| Phase 4 review finalizing claims ("0 critical security findings", "94% coverage") | ✓ **MANDATORY** |
+| Security audit conclusions | ✓ **MANDATORY** |
+| Test execution claims in deliverables | ✓ **MANDATORY** |
+| Documentation referencing specific file/line numbers | ✓ |
+| User added `reason: cove` / `reason: all` to `/run` | ✓ |
+
+**Cost:** ~2–3× the base Phase 4 cost (≈6K → 15K tokens). Always on for Phase 4 — a false "tests pass" costs more.
 
 ---
 
@@ -144,7 +148,6 @@ Security review of /api/users endpoint:
 
 ## Tie-Ins
 
-- `rules/workflow/chain-of-verification.md` — policy (MANDATORY for Phase 4)
 - `rules/core/verification.md` — the general principle CoVe implements concretely
 - `rules/core/no-assumption.md` — CoVe is what "never assume" looks like post-draft
 - `skills/code-reviewer/SKILL.md` — applies CoVe to factual claims in review output; per-finding evidence/scenario/refute check

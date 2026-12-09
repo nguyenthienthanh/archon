@@ -1,7 +1,3 @@
-> **AI-consumed reference.** Optimized for Claude to read during execution.
-> Human-readable explanation: see [docs/architecture/HIERARCHICAL_PLANNING.md](../../../docs/architecture/HIERARCHICAL_PLANNING.md)
-> or [docs/getting-started/](../../../docs/getting-started/) depending on topic.
-
 # Rule: Extension Policy
 
 **Priority:** High
@@ -86,11 +82,11 @@ forbidden_paths[1]{path,reason}:
 
 | Kind | Required fields | Project-specific defaults |
 |---|---|---|
-| skill | name, description, when_to_use, allowed-tools, effort, user-invocable | `user-invocable: false` always (per Commands-vs-Skills architecture) |
+| skill | name, description (≤200 chars: "what it does. Use when …"), allowed-tools, effort, user-invocable | `user-invocable: false` always (per Commands-vs-Skills architecture) |
 | rule | priority, tier, applies_to | tier ∈ {core, agent, workflow}; project rules typically `tier: workflow` or `tier: agent` (rare to add to core at project level) |
 | command | usage block + imperative protocol | none — project commands work like plugin commands |
 
-Project skills with `autoInvoke: true` MUST be name-collision-checked against plugin auto-invoke skills (would cause duplicate fires).
+Project skill names MUST be collision-checked against plugin skill names — two skills answering the same description compete for the same request. `autoInvoke`, `priority` and `triggers` are not fields Claude Code reads; do not write them.
 
 ### Project rules load EVERY session unless path-scoped (HARD)
 

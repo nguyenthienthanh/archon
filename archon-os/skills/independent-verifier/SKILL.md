@@ -1,7 +1,6 @@
 ---
 name: independent-verifier
-description: "Second opinion on another agent's result from a cheap model. Deterministic scope gate first (free), then k=3 blind Haiku samples; confidence comes from AGREEMENT, never from self-report. One evidence-only rebuttal round, blind final judge, flips logged. May only lower confidence."
-when_to_use: "a result carries a conclusion (test/coverage claim, security finding, capability claim, 'X does not work'), before an approval gate, before a handoff, reason: verify, second opinion, independent check"
+description: "Second opinion on another agent's result: free scope gate, then three blind cheap-model samples; may only lower confidence. Use when a result carries a conclusion, before a gate or handoff."
 allowed-tools: Bash, Task, Read
 effort: low
 user-invocable: false

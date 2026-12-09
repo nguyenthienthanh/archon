@@ -1,7 +1,6 @@
 ---
 name: plan-validator
-description: "On-demand plan-tree validator. Runs all 8 invariants from spec §6.7 (parent existence, children integrity, no orphans, valid status, monotonic revision, test_ref existence, DAG no-cycles, freeze_reason). Refuses commits on violations."
-when_to_use: "Before /archon-os:plan-expand, /archon-os:plan-promote, /archon-os:plan-archive — and as part of pre-commit when .claude/plans/ has uncommitted changes"
+description: "Checks the plan tree's 8 invariants (parents, children, orphans, status, revision, test refs, cycles, freeze reason). Use when about to expand, promote, archive or commit plan changes."
 allowed-tools: Bash, Read
 effort: low
 user-invocable: false

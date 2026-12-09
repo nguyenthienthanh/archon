@@ -1,17 +1,10 @@
 ---
 name: extension-detector
-description: "Detects when a new project-level skill / rule / command would reduce friction. Asks the user for confirmation before creating anything. NEVER writes plugin-level files — only `.claude/skills/`, `.claude/rules/`, `.claude/commands/` in the user's project."
-when_to_use: "When repeated patterns, recurring user corrections, or explicit 'we should have a skill/rule for X' signals appear in conversation"
-autoInvoke: true
+description: "Spots repeated patterns that deserve a project-level skill, rule or command and asks before creating one in the project's .claude/. Use when the same correction or request keeps recurring."
 allowed-tools: Read, Glob, Grep
 effort: low
 user-invocable: false
 ---
-
-> **AI-consumed reference.** Optimized for Claude to read during execution.
-> Human-readable explanation: see [docs/architecture/HIERARCHICAL_PLANNING.md](../../../docs/architecture/HIERARCHICAL_PLANNING.md)
-> or [docs/getting-started/](../../../docs/getting-started/) depending on topic.
-
 
 # Extension Detector
 

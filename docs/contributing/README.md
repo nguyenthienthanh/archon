@@ -1,5 +1,5 @@
 ---
-last_aligned_with: v4.0.0-alpha.6
+last_aligned_with: v4.0.0-alpha.7
 status: current
 audience: contributor
 ---
@@ -56,7 +56,7 @@ Reference: [archon-os/scripts/README.md](../../archon-os/scripts/README.md)
 This is most of the plugin, and the reason ~87% of it ports to other tools
 ([PORTABILITY.md](../PORTABILITY.md)).
 
-- Agents: [archon-os/agents/README.md](../../archon-os/agents/README.md)
+- Agents: [archon-os/docs/agents-reference/README.md](../../archon-os/docs/agents-reference/README.md)
 - Skills: [archon-os/skills/README.md](../../archon-os/skills/README.md)
 - Rules: [archon-os/rules/README.md](../../archon-os/rules/README.md)
 - Dispatch model (specialist / observer / verifier):

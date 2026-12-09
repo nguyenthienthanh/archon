@@ -1,22 +1,25 @@
 ---
 name: tree-of-thoughts
-description: "Structured reasoning — branch/evaluate/prune/expand search over solution space (tree), or a single ordered chain when the path is linear. Use for architecture with multi-step decisions, refactor planning, complex debug hypothesis trees, or step-by-step structured thinking. Papers: Yao et al. 2023 (ToT), sequential/chain-of-thought reasoning."
-when_to_use: "architecture decision with branching, refactor planning, debug hypothesis tree, reason: tot, deep complexity multi-step design, sequential thinking, step by step reasoning, structured thinking, revise reasoning"
+description: "Branch, score, prune and expand candidate solutions, or reason as one ordered chain. Use when a deep design, refactor plan or debug hypothesis has several multi-step paths, or on 'reason: tot'."
 allowed-tools: Read, Grep, Glob, Bash
 effort: high
 user-invocable: false
 ---
 
-> **AI-consumed reference.** Optimized for Claude to read during execution.
-> Human-readable explanation: see [docs/architecture/HIERARCHICAL_PLANNING.md](../../../docs/architecture/HIERARCHICAL_PLANNING.md)
-> or [docs/getting-started/](../../../docs/getting-started/) depending on topic.
-
-
 # Tree of Thoughts
 
-For problems with a branching solution space where some paths become clearly weaker as you explore.
+For problems with a branching solution space where some paths become clearly weaker as you explore: branch → evaluate → prune → expand survivors → pick (Yao et al. 2023).
 
-**Governed by:** `rules/workflow/tree-of-thoughts.md` (when / why)
+## When to Use
+
+- Architecture decision with 3+ valid paths, each with sub-decisions (Phase 1, Deep complexity)
+- Refactor planning where several intermediate steps exist and order matters (Phase 4)
+- Debugging with branching hypotheses
+- User added `reason: tot` / `reason: all` to `/run`
+
+**Cost:** typically 4–6 leaves after pruning ≈ 3–4× single-path; worst case (9 leaves) 5–7×. On a Deep Phase 1 (~8K base) expect ~+25K.
+
+If every branch fails the rubric, ask the user — do not return the lowest-scoring leaf (`rules/core/no-assumption.md`).
 
 ---
 
@@ -25,7 +28,7 @@ For problems with a branching solution space where some paths become clearly wea
 - Linear problems (one obvious path)
 - Quick/Standard complexity — too expensive
 - User said `just do:` / `must do:`
-- Token budget projects >120K for workflow
+- Token budget projects >120K for workflow — hard cap: abort the tree and fall back to single-path
 
 ---
 
@@ -183,8 +186,7 @@ straightforward tasks — those need neither mode.
 
 ## Tie-Ins
 
-- `rules/workflow/tree-of-thoughts.md` — policy
-- `rules/workflow/self-consistency.md` — vote-based technique; ToT is structured search
+- `skills/self-consistency/SKILL.md` — vote-based technique; ToT is structured search
 - `skills/chain-of-verification/SKILL.md` — verify the ToT winning leaf's facts
 - `skills/bugfix-quick/SKILL.md` — uses ToT for hypothesis trees (debugging merged into bugfix-quick in v3.5)
 - `skills/refactor-expert/SKILL.md` — uses ToT for refactor planning

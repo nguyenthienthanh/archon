@@ -1,22 +1,8 @@
 ---
 name: code-simplifier
-description: "Detect and simplify overly complex code. Apply KISS principle - less is more."
-autoInvoke: true
-priority: high
-triggers:
-  - "simplify"
-  - "too complex"
-  - "make simpler"
-  - "reduce complexity"
-  - "KISS"
-  - "over-engineered"
+description: "Finds over-engineered code and simplifies it (KISS) without changing behaviour. Use when code is called too complex, hard to follow or over-engineered, or the user asks to simplify."
 user-invocable: false
 ---
-
-> **AI-consumed reference.** Optimized for Claude to read during execution.
-> Human-readable explanation: see [docs/architecture/HIERARCHICAL_PLANNING.md](../../../docs/architecture/HIERARCHICAL_PLANNING.md)
-> or [docs/getting-started/](../../../docs/getting-started/) depending on topic.
-
 
 # Code Simplifier
 

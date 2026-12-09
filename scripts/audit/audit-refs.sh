@@ -53,20 +53,22 @@ while IFS= read -r path; do
     echo "  DEAD: $path"
     fail=1
   fi
-done < <(grep -rhoE '(~/\.claude/)?(rules/[a-z]+|skills/[a-z-]+|agents/[a-z-]+)' --include="*.md" . \
-           | grep -v '^~/' | sort -u)
+done < <(grep -rhoE '(~/)?(\.claude/)?(rules/[a-z]+|skills/[a-z-]+|agents/[a-z-]+)' --include="*.md" . \
+           | grep -vE '^(~/|\.claude/)' | sort -u)
+# ^ '.claude/rules/…' is a path in the USER's project (e.g. the seeded
+#   .claude/rules/stack-*.md), not a plugin path — skipped like '~/' refs.
 
 echo "▶ Dead file references (path with an extension that does not exist)…"
 # The check above only sees narrow component/dir refs. This one catches refs
 # written WITH an explicit file extension (rules/core/x.md, scripts/plans/y.sh)
 # — the class the old regex truncated to a dir and reported "alive". Skips:
 # glob/variable tokens, doc templates (NNN / service-name / -description), and an
-# allowlist of intentional refs to not-yet-created / removed / example files
-# (each documented as 'future' / 'removed' / example in its source line).
-# docs/specs/*V3.7.0* = the authoritative V3.7.0 design spec, cited by section
-# across core files; it lives outside the shipped repo (never committed), so the
-# citations stay as provenance and resolve if the spec is added later.
-ALLOW_MISSING='^(scripts/jira-fetch\.sh|scripts/preflight/install-opa\.sh|scripts/reproduce-bug\.sh|hooks/recursion-guard\.cjs|agents/observer\.md|docs/specs/ARCHON_V3\.7\.0_TECH_SPEC\.md|docs/specs/V3\.7\.0_DECISIONS\.md)$'
+# allowlist of intentional example refs. The list used to carry six more
+# entries (a removed Jira script, a never-shipped OPA installer, a "future"
+# hook, the unshipped V3.7.0 spec…): every one told the model to open a file
+# that does not exist. Those citations were removed from the prompt surface, so
+# the allowlist shrank with them — do not grow it back to make this gate green.
+ALLOW_MISSING='^(scripts/reproduce-bug\.sh)$'
 while IFS= read -r ref; do
   case "$ref" in
     *'*'*|*'$'*|*'{'*) continue ;;                     # glob / variable
@@ -80,6 +82,21 @@ while IFS= read -r ref; do
   fi
 done < <(grep -rhoE '(~/\.claude/)?(rules|skills|agents|commands|hooks|scripts|docs)/[A-Za-z0-9_./-]+\.(md|sh|cjs|js|json|ya?ml)' \
            --include="*.md" . | grep -v '^~/' | sed -E 's/[.,:;)]+$//' | sort -u)
+
+echo "▶ Stale command syntax on the prompt surface…"
+# What the model reads at runtime (commands, skills, rules, agents, templates,
+# AGENTS.md) must name commands as they exist today: the plugin namespace is
+# /archon-os:, never /archon:, and the pre-v3.7 colon verbs are gone. Also
+# catches a host-only rule (~/.claude/rules/…) cited as if the plugin shipped it.
+STALE='/archon:[a-z]|(^|[^/a-z-])(project:(init|regen)|agent:(list|activate)|workflow:(start|handoff|resume)|refactor:(analyze|plan|quick)|bugfix:quick)|~/\.claude/rules/[a-z-]+\.md'
+for surface in commands skills rules agents templates AGENTS.md; do
+  [ -e "$surface" ] || continue
+  while IFS= read -r hit; do
+    [ -z "$hit" ] && continue
+    echo "  STALE: $hit"
+    fail=1
+  done < <(grep -rnoE --include="*.md" "$STALE" "$surface" 2>/dev/null || true)
+done
 
 echo "▶ Skills missing 'user-invocable: false'…"
 for f in skills/*/SKILL.md; do

@@ -1,8 +1,6 @@
 ---
 name: reasoning-trace-recorder
-description: "Auto-invokes for every Claude turn during active T4 task execution. Emits append-only trace events (file_read, output_claim, tool_call, decision) to .claude/plans/traces/{TASK_ID}.jsonl. Source of grounding-discipline checks. Disable: ARCHON_TRACE_DISABLED=true."
-when_to_use: "Every Claude turn during active T4 execution; silent if no .claude/plans/active.json or no active.task or ARCHON_TRACE_DISABLED=true"
-autoInvoke: true
+description: "Appends trace events (file_read, output_claim, tool_call, decision) to .claude/plans/traces/<TASK>.jsonl. Use when executing an active plan task, unless ARCHON_TRACE_DISABLED=true."
 allowed-tools: Read, Bash
 effort: low
 user-invocable: false

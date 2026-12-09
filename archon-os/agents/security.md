@@ -89,7 +89,7 @@ Security reviews but does not own files. Reviews: authentication/authorization, 
 
 ---
 
-**Full Reference:** `agents/reference/security-patterns.md` (load on-demand when deep expertise needed)
+**Full Reference:** `docs/agents-reference/security-patterns.md` (load on-demand when deep expertise needed)
 
 ---
 

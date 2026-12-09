@@ -68,10 +68,15 @@ fi
 case "$TOOL" in
   Bash)
     if [ -n "${CLAUDE_TOOL_INPUT:-}" ]; then
-      set +e
-      echo "$CLAUDE_TOOL_INPUT" | bash "$SCRIPT_DIR/check-command-allowlist.sh" --from-tool-input
-      aggregate $?
-      set -e
+      # Check the bare command, not the JSON envelope: quoted inside JSON, a
+      # command never sits on a segment boundary and `rm -rf /` slipped past.
+      CMD=$(echo "$CLAUDE_TOOL_INPUT" | jq -r 'if type == "object" then (.command // "") else "" end' 2>/dev/null || echo "")
+      if [ -n "$CMD" ]; then
+        set +e
+        echo "$CMD" | bash "$SCRIPT_DIR/check-command-allowlist.sh" --from-tool-input
+        aggregate $?
+        set -e
+      fi
     elif [ -n "${CLAUDE_TOOL_ARGS:-}" ]; then
       CMD=$(echo "$CLAUDE_TOOL_ARGS" | jq -r '.command // ""' 2>/dev/null || echo "")
       if [ -n "$CMD" ]; then

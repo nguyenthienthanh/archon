@@ -1,20 +1,8 @@
 ---
 name: problem-solving
-description: "5 techniques for different problem types. Use when stuck or facing complex challenges."
-autoInvoke: false
-priority: high
-triggers:
-  - "stuck"
-  - "can't figure out"
-  - "need breakthrough"
-  - "multiple approaches"
+description: "Five problem-solving techniques matched to problem type (simplification cascade, inversion, scale game…). Use when stuck, going in circles, or a problem needs several distinct approaches."
 user-invocable: false
 ---
-
-> **AI-consumed reference.** Optimized for Claude to read during execution.
-> Human-readable explanation: see [docs/architecture/HIERARCHICAL_PLANNING.md](../../../docs/architecture/HIERARCHICAL_PLANNING.md)
-> or [docs/getting-started/](../../../docs/getting-started/) depending on topic.
-
 
 # Problem Solving Techniques
 

@@ -69,9 +69,9 @@ That last line should print the roster:
 ```
 Archon OS v4.0.0-alpha.3 — Ready
   Agents:   15 loaded
-  Skills:   45 available (10 auto-invoke, 35 on-demand)
-  Rules:    73 loaded (22 core + 20 agent + 31 workflow)
-  Hooks:    54 registered
+  Skills:   45 available (loaded on demand)
+  Rules:    69 available (20 core + 20 agent + 29 workflow, read on demand)
+  Hooks:    52 registered
   MCP:      context7, playwright, vitest, firebase, figma, slack
 ```
 
@@ -219,7 +219,7 @@ at a time rather than all at once.
 | `/archon` | "How are you doing?" `status` · `agents` · `metrics` · `learn` · `setup` |
 | `/help` | "What can you do?" `/help <command>` also works. |
 
-[All 26 commands, every flag →](https://github.com/nguyenthienthanh/archon/blob/main/archon-os/commands/README.md)
+[All 26 commands, every flag →](https://github.com/nguyenthienthanh/archon/blob/main/archon-os/docs/commands/README.md)
 
 ---
 

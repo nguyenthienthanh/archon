@@ -13,10 +13,17 @@
  *   - Read allowlist from agent's frontmatter `mcp_servers:` field
  *     (default: all MCPs allowed — backward-compat)
  *   - Block calls to disallowed MCPs (exit 2)
- *   - Track per-MCP rate counters; warn at 80% (soft); block at 100% (hard).
- *     The per-session counter resets on a rolling window boundary so a
- *     long-lived counter file cannot hard-block a fresh session forever.
- *   - Run `scripts/security/sanitize-mcp-input.sh` on input before audit append
+ *   - Rate-limit ONLY servers named in plugin.json#mcp_rate_limits; any other
+ *     MCP server (the user's own, another plugin's) is never counted or blocked.
+ *     Warn at 80% (soft); block at 100% (hard).
+ *   - Counters are kept per session (stdin session_id), so one session or
+ *     subagent fan-out cannot spend another session's budget. A refused call is
+ *     not counted — retrying while blocked does not prolong the block.
+ *     Each session's counter resets on a rolling window boundary so a
+ *     long-lived counter file cannot hard-block a session forever.
+ *   - Redact the tool arguments in-process (sanitizeForAudit) before the audit
+ *     append; anything that cannot be redacted is replaced by a placeholder.
+ *     Raw arguments are never written.
  *   - Append sanitized entry to <security-dir>/mcp-audit.jsonl
  *     (lib/security-dir.cjs: .claude/security if present, else .aura/security;
  *      ARCHON_SECURITY_DIR overrides)
@@ -25,25 +32,24 @@
  *   ARCHON_MCP_AUDIT_DISABLED=true        — skip audit (still enforce allowlist + rate limits)
  *   ARCHON_MCP_SESSION_WINDOW_MS=3600000  — rolling window for the per-session counter reset
  *   ARCHON_MCP_AUDIT_RETENTION_DAYS=30    — pruning happens via session-start sweep, not here
- *   plugin.json#mcp_rate_limits       — per-MCP overrides
+ *   plugin.json#mcp_rate_limits       — the servers that are rate-limited, and their caps
  *
  * Exit codes:
  *   0 — pass (call proceeds; audit appended)
  *   2 — BLOCK (allowlist violation OR hard rate limit hit)
  *
- * @version 2.0.0 (FEAT-010 / STORY-0021 / TASK-00035 — stdin contract + windowed reset)
+ * @version 3.0.0 (configured-servers-only limits, per-session counters, in-process redaction)
  */
 
 'use strict';
 
 const fs = require('fs');
 const path = require('path');
-const { spawnSync } = require('child_process');
-const { readHookInputCompat, findProjectRoot, findPluginRoot } = require('./lib/hook-runtime.cjs');
+const { readHookInputCompat, findProjectRoot, findPluginRoot, atomicWrite } = require('./lib/hook-runtime.cjs');
 const { resolveMcpAuditFile } = require('./lib/security-dir.cjs');
+const { resolveSessionId } = require('./lib/config-utils.cjs');
 
 const PLUGIN_ROOT = findPluginRoot();
-const SANITIZER = path.join(PLUGIN_ROOT, 'scripts', 'security', 'sanitize-mcp-input.sh');
 const PLUGIN_JSON = path.join(PLUGIN_ROOT, '.claude-plugin', 'plugin.json');
 const AGENTS_DIR = path.join(PLUGIN_ROOT, 'agents');
 
@@ -121,6 +127,75 @@ function computeUsage(serverCounter, limits) {
   return { minuteUsage, sessionUsage, usage: Math.max(minuteUsage, sessionUsage) };
 }
 
+// The limits for one server, or null when the config does not name it. Only an
+// own, well-formed entry counts: the `default` entry is deliberately NOT a
+// fallback, because falling back is what put every MCP server on the machine —
+// the user's own and other plugins' — under this plugin's 30 calls/minute.
+function pickRateLimits(config, server) {
+  if (!config || typeof config !== 'object' || server === 'default') return null;
+  if (!Object.prototype.hasOwnProperty.call(config, server)) return null;
+  const entry = config[server];
+  if (!entry || !(entry.max_calls_per_minute > 0) || !(entry.max_calls_per_session > 0)) return null;
+  return entry;
+}
+
+// What the counter would be if this call went through, and whether it may.
+// Pure: the caller persists `next` only when the call is allowed, so a refused
+// call leaves the counter exactly as it found it.
+function planCall(serverCounter, limits, now) {
+  const prev = serverCounter || { session: 0, last_minute: [] };
+  const next = {
+    session: (prev.session || 0) + 1,
+    last_minute: [...(prev.last_minute || []).filter(ts => (now - ts) < 60000), now],
+  };
+  const { usage } = computeUsage(next, limits);
+  return { next, usage, blocked: usage >= HARD_BLOCK_LIMIT };
+}
+
+// ---------- audit redaction (in-process; no shell, no jq, no timeout) ----------
+
+const REDACTED = '[REDACTED]';
+const UNSANITIZED_PLACEHOLDER = '[unsanitized-dropped]';
+const MAX_AUDIT_STRING = 1024;
+const MAX_AUDIT_DEPTH = 32;
+const SECRET_KEY_RE = /authorization|x-api-key|token|secret|password|api[-_]?key|bearer/i;
+const SECRET_VALUE_RES = [
+  /^Bearer\s+[A-Za-z0-9._~+/=-]{20,}/,
+  /AKIA[0-9A-Z]{16}|sk-[A-Za-z0-9]{32,}|sk-ant-[A-Za-z0-9_-]{40,}|ghp_[A-Za-z0-9]{36}|xox[baprs]-[A-Za-z0-9-]{10,}|AIza[0-9A-Za-z_-]{35}/,
+];
+
+function redactValue(value, depth) {
+  if (typeof value === 'string') {
+    // Secrets first, length second: truncating first would keep a credential
+    // that happens to sit in the first kilobyte of a long string.
+    if (SECRET_VALUE_RES.some(re => re.test(value))) return REDACTED;
+    return value.length > MAX_AUDIT_STRING ? value.slice(0, MAX_AUDIT_STRING - 3) + '...' : value;
+  }
+  if (!value || typeof value !== 'object') return value;
+  if (depth >= MAX_AUDIT_DEPTH) return '[TRUNCATED]';
+  if (Array.isArray(value)) return value.map(v => redactValue(v, depth + 1));
+  const out = {};
+  for (const [key, v] of Object.entries(value)) {
+    out[key] = SECRET_KEY_RE.test(key) ? REDACTED : redactValue(v, depth + 1);
+  }
+  return out;
+}
+
+// Tool arguments → what may be written to the audit log. Never returns the
+// input it could not understand: the fallback is a placeholder, because an
+// audit log holding one clear-text credential is worse than one missing a row's
+// arguments.
+function sanitizeForAudit(toolInput) {
+  try {
+    if (toolInput === undefined || toolInput === null) return {};
+    const value = typeof toolInput === 'string' ? JSON.parse(toolInput) : toolInput;
+    if (!value || typeof value !== 'object') return { _raw: UNSANITIZED_PLACEHOLDER };
+    return redactValue(value, 0);
+  } catch {
+    return { _raw: UNSANITIZED_PLACEHOLDER };
+  }
+}
+
 // ---------- IO-bound helpers ----------
 
 function readAgentFromInput(input) {
@@ -144,41 +219,45 @@ function getAllowlist(agentId) {
   return null; // not declared → default all allowed (backward-compat)
 }
 
-// Look up rate limit from plugin.json
+// The rate limits for one server from plugin.json, or null = not rate-limited
+// (server not configured, or the config is unreadable).
 function getRateLimits(server) {
   try {
     const pkg = JSON.parse(fs.readFileSync(PLUGIN_JSON, 'utf8'));
-    const limits = pkg.mcp_rate_limits || {};
-    return limits[server] || limits.default || DEFAULT_LIMITS;
+    return pickRateLimits(pkg.mcp_rate_limits, server);
   } catch {
-    return DEFAULT_LIMITS;
+    return null;
   }
 }
 
-// Counter management (windowed reset applied on read)
-function getCounters() {
-  let raw;
-  try { raw = JSON.parse(fs.readFileSync(COUNTER_FILE, 'utf8')); }
-  catch { raw = null; }
-  return normalizeCounters(raw, Date.now(), SESSION_WINDOW_MS);
-}
-
-function saveCounters(c) {
+// Counter file: { sessions: { <session id>: { session_start, per_server } } }.
+// One file (not one per session) so `/archon-os:mcp reset-limits` and anything
+// else that knows the path still has a single thing to read or remove. A file
+// in the pre-session shape has no `sessions` key and simply starts over.
+function readCounterFile() {
   try {
-    fs.mkdirSync(path.dirname(COUNTER_FILE), { recursive: true });
-    fs.writeFileSync(COUNTER_FILE, JSON.stringify(c, null, 2));
-  } catch {/* best-effort */}
+    const raw = JSON.parse(fs.readFileSync(COUNTER_FILE, 'utf8'));
+    if (raw && raw.sessions && typeof raw.sessions === 'object') return raw.sessions;
+  } catch {/* missing or malformed → empty */}
+  return {};
 }
 
-function incrementCounter(server) {
-  const c = getCounters();
-  if (!c.per_server[server]) c.per_server[server] = { session: 0, last_minute: [] };
-  const now = Date.now();
-  c.per_server[server].session += 1;
-  c.per_server[server].last_minute = (c.per_server[server].last_minute || []).filter(ts => (now - ts) < 60000);
-  c.per_server[server].last_minute.push(now);
-  saveCounters(c);
-  return c.per_server[server];
+// Persist one session's counters. Other sessions' entries are carried over
+// unless their window has lapsed, which is also what keeps the file from
+// growing with every session the project has ever had. The write is atomic
+// (temp file + rename) so a concurrent reader never sees a torn file; two
+// sessions writing in the same instant can still lose one increment, which
+// under-counts by one and is acceptable for a rate limit.
+function saveSessionCounters(sessionId, counters, now) {
+  try {
+    const sessions = {};
+    for (const [id, c] of Object.entries(readCounterFile())) {
+      if (c && c.session_start && (now - c.session_start) <= SESSION_WINDOW_MS) sessions[id] = c;
+    }
+    sessions[sessionId] = counters;
+    fs.mkdirSync(path.dirname(COUNTER_FILE), { recursive: true });
+    atomicWrite(COUNTER_FILE, JSON.stringify({ sessions }, null, 2));
+  } catch {/* best-effort */}
 }
 
 // ---------- audit appender ----------
@@ -186,29 +265,12 @@ function incrementCounter(server) {
 function appendAudit(agentName, parsed, toolInput, extra) {
   if (process.env.ARCHON_MCP_AUDIT_DISABLED === 'true') return;
 
-  const argsRaw = (toolInput !== undefined && toolInput !== null)
-    ? (typeof toolInput === 'string' ? toolInput : JSON.stringify(toolInput))
-    : '{}';
-  let sanitizedInput = argsRaw;
-  if (fs.existsSync(SANITIZER)) {
-    const result = spawnSync('bash', [SANITIZER], {
-      input: argsRaw,
-      encoding: 'utf-8',
-      timeout: 1000,
-    });
-    if (result.stdout) sanitizedInput = result.stdout.trim();
-  }
-
-  let parsedInput;
-  try { parsedInput = JSON.parse(sanitizedInput); }
-  catch { parsedInput = { _raw: sanitizedInput.slice(0, 256) }; }
-
   const entry = {
     ts: new Date().toISOString(),
     agent: agentName,
     mcp: parsed.server,
     method: parsed.method,
-    input: parsedInput,
+    input: sanitizeForAudit(toolInput),
     success: !extra.blocked,
     BLOCKED: extra.blocked || false,
     reason: extra.reason || null,
@@ -268,26 +330,35 @@ function main() {
     safeExit(2);
   }
 
-  // Rate limit check
+  // Rate limit check — only for servers the plugin configures a limit for.
   const limits = getRateLimits(parsed.server);
-  const counter = incrementCounter(parsed.server);
-  const { usage } = computeUsage(counter, limits);
+  if (limits) {
+    const now = Date.now();
+    // The payload's session_id is the real session; the shared helper (pinned
+    // id or parent pid) only covers a payload that arrives without one.
+    const sessionId = String((input && input.session_id) || resolveSessionId() || 'unknown');
+    const counters = normalizeCounters(readCounterFile()[sessionId], now, SESSION_WINDOW_MS);
+    const { next, usage, blocked } = planCall(counters.per_server[parsed.server], limits, now);
 
-  if (usage >= HARD_BLOCK_LIMIT) {
-    appendAudit(agentName, parsed, toolInput, { blocked: true, reason: 'rate_limit_hard' });
-    process.stderr.write(
-      `[mcp-call-gate] BLOCKED: rate limit hit for "${parsed.server}"\n` +
-      `  per-minute: ${counter.last_minute.length}/${limits.max_calls_per_minute}\n` +
-      `  per-session: ${counter.session}/${limits.max_calls_per_session}\n` +
-      `  to override: /archon-os:mcp reset-limits --mcp ${parsed.server}\n`
-    );
-    safeExit(2);
-  }
+    if (blocked) {
+      appendAudit(agentName, parsed, toolInput, { blocked: true, reason: 'rate_limit_hard' });
+      process.stderr.write(
+        `[mcp-call-gate] BLOCKED: rate limit hit for "${parsed.server}"\n` +
+        `  per-minute: ${next.last_minute.length}/${limits.max_calls_per_minute}\n` +
+        `  per-session: ${next.session}/${limits.max_calls_per_session}\n` +
+        `  to override: /archon-os:mcp reset-limits --mcp ${parsed.server}\n`
+      );
+      safeExit(2);
+    }
 
-  if (usage >= SOFT_WARN_LIMIT) {
-    process.stderr.write(
-      `[mcp-call-gate] WARN: ${Math.round(usage * 100)}% of rate limit for "${parsed.server}" — slow down\n`
-    );
+    counters.per_server[parsed.server] = next;
+    saveSessionCounters(sessionId, counters, now);
+
+    if (usage >= SOFT_WARN_LIMIT) {
+      process.stderr.write(
+        `[mcp-call-gate] WARN: ${Math.round(usage * 100)}% of rate limit for "${parsed.server}" — slow down\n`
+      );
+    }
   }
 
   appendAudit(agentName, parsed, toolInput, { blocked: false });
@@ -302,6 +373,10 @@ module.exports = {
   resolveAgent,
   normalizeCounters,
   computeUsage,
+  pickRateLimits,
+  planCall,
+  sanitizeForAudit,
+  UNSANITIZED_PLACEHOLDER,
   SESSION_WINDOW_MS,
   DEFAULT_LIMITS,
 };

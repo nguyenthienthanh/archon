@@ -1,3 +1,8 @@
+---
+description: Plugin status, agent roster, metrics, learning system, setup and update.
+argument-hint: "<status|agents|metrics|learn|setup|update|mcp|prompts|skill> [args]"
+---
+
 # Archon OS System Commands
 
 Plugin management, learning system, metrics, agents, and setup.

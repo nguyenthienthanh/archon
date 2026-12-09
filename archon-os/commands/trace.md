@@ -1,3 +1,8 @@
+---
+description: Render a task's reasoning trace (file reads, claims, tool calls, decisions) and flag ungrounded claims.
+argument-hint: "<TASK_ID> | --active [--filter <type>] [--hallucinations] [--tail N]"
+---
+
 # /archon-os:trace
 
 **Render the reasoning trace for a task** — file_reads, output_claims, tool_calls, decisions. Surfaces hallucinations (claims with `grounded: false`).

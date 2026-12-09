@@ -29,22 +29,18 @@ fi
 
 # Step 3: Save → re-emit each markdown file by reading frontmatter + body and rewriting
 for f in $(find "$TMP_DIR/plans" -name '*.md'); do
-    # Check the file is intact (no encoding loss)
-    sha_orig=$(sha256sum "$f" | cut -d' ' -f1)
-
-    # Load + re-save (copy onto itself via cat to test write path)
+    # Load + re-save (copy onto itself via cat to test write path), then check
+    # the file is intact (no encoding loss). `cmp`, not `sha256sum`: POSIX, so
+    # it exists on every macOS — sha256sum only ships with recent ones.
     cp "$f" "$f.bak"
     cat "$f.bak" > "$f"
-    rm "$f.bak"
 
-    sha_new=$(sha256sum "$f" | cut -d' ' -f1)
-
-    if [ "$sha_orig" != "$sha_new" ]; then
+    if ! cmp -s "$f.bak" "$f"; then
         echo "✗ ROUND-TRIP FAILED: $f"
-        echo "  before: $sha_orig"
-        echo "  after:  $sha_new"
+        cmp "$f.bak" "$f" || true
         exit 1
     fi
+    rm "$f.bak"
 done
 
 # Step 4: Diff — original src vs round-tripped copy must be identical
