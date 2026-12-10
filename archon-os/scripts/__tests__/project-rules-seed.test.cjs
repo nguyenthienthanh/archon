@@ -32,8 +32,28 @@ describe('project-rules-seed', () => {
     expect(r.status).toBe(0);
     expect(seeded(dir)).toEqual(['laravel.md']);
     const body = fs.readFileSync(path.join(stackDir(dir), 'laravel.md'), 'utf8');
-    expect(body).toMatch(/^<!-- archon-seed: source=skills\/framework-expert\/refs\/laravel\.md plugin=\d/);
-    expect(body).toContain(fs.readFileSync(path.join(REFS, 'laravel.md'), 'utf8').trim());
+    const ref = fs.readFileSync(path.join(REFS, 'laravel.md'), 'utf8');
+    const [, refFrontmatter, refBody] = ref.match(/^(---\n[\s\S]*?\n---\n)([\s\S]*)$/);
+    // Claude Code reads frontmatter only at the very top of a rule, so the
+    // `paths:` block stays first and the provenance header follows it.
+    expect(body.startsWith(refFrontmatter)).toBe(true);
+    expect(body.slice(refFrontmatter.length)).toMatch(/^\n?<!-- archon-seed: source=skills\/framework-expert\/refs\/laravel\.md plugin=\d/);
+    expect(body).toContain(refBody.trim());
+  });
+
+  // Seeded rules land in .claude/rules/, which Claude Code loads every session
+  // unless a rule carries `paths:` frontmatter — then only when a matching file
+  // is touched (code.claude.com/docs/en/memory § Path-specific rules).
+  it('every ref is path-scoped: starts with a `paths:` frontmatter of at least one glob', () => {
+    const refs = fs.readdirSync(REFS).filter((f) => f.endsWith('.md'));
+    expect(refs.length).toBeGreaterThan(0);
+    for (const f of refs) {
+      const fm = fs.readFileSync(path.join(REFS, f), 'utf8').match(/^---\n([\s\S]*?)\n---\n/);
+      expect({ ref: f, frontmatter: Boolean(fm) }).toEqual({ ref: f, frontmatter: true });
+      const globs = fm[1].split('\n').filter((l) => /^\s+- "[^"]+"$/.test(l));
+      expect({ ref: f, paths: /^paths:\s*$/m.test(fm[1]), globs: globs.length > 0 })
+        .toEqual({ ref: f, paths: true, globs: true });
+    }
   });
 
   it('seeds nextjs + react + typescript for a Next.js TS project', () => {

@@ -1,3 +1,8 @@
+---
+paths:
+  - "**/*.dart"
+  - "pubspec.yaml"
+---
 > Framework reference: Flutter. Loaded on demand by the framework-expert bundle.
 
 # Flutter Expert — Gotchas & Decisions

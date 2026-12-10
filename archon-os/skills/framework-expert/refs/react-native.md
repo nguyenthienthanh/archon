@@ -1,3 +1,8 @@
+---
+paths:
+  - "**/*.{ts,tsx,js,jsx}"
+  - "app.json"
+---
 > Framework reference: React Native. Loaded on demand by the framework-expert bundle.
 
 # React Native Expert — Gotchas & Decisions

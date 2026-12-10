@@ -1,3 +1,8 @@
+---
+paths:
+  - "**/*.{ts,html,scss,css}"
+  - "angular.json"
+---
 > Framework reference: Angular. Loaded on demand by the framework-expert bundle.
 
 # Angular Expert — Gotchas & Decisions

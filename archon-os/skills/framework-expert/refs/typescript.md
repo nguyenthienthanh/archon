@@ -1,3 +1,8 @@
+---
+paths:
+  - "**/*.{ts,tsx,mts,cts}"
+  - "tsconfig*.json"
+---
 > Framework reference: TypeScript. Loaded on demand by the framework-expert bundle.
 
 # TypeScript Expert — Gotchas & Decisions
