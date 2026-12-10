@@ -23,7 +23,16 @@ complexity[5]{level,criteria,approach}:
 
 ## Model Selection
 
-Inherit the session model for all substantive work. Only override: down-shift to `haiku` for trivial mechanical work (classification, detection, bookkeeping). Never force-upgrade to a named model. See `rules/core/small-to-large-routing.md`.
+The main thread keeps the session model. Never pick a model above it. See `rules/core/small-to-large-routing.md`.
+
+Routing hint for dispatched subagents (the `model` of the Agent call). The session model is the ceiling — never pick above it:
+
+```toon
+model_hint[3]{when,model}:
+  "Default: most implementation, review, search","sonnet (or the session model, if lower)"
+  "First attempt failed (test still red, fix rejected, verifier REFUTED) OR the task spans more than 5 files","the session model (opus on an Opus session)"
+  "Trivial mechanical work (classify, detect, bookkeeping)",haiku
+```
 
 ## Host Skills First
 
