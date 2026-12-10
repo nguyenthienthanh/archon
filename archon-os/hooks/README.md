@@ -155,32 +155,30 @@ Session startup. Type: single-repo | PM: pnpm | Framework: nextjs | Suggested: 2
 
 ---
 
-### 0c. SessionStart - Workflow Edit Detection (NEW in 1.16.0)
-**When:** Once per session (after environment injection)
+### 0c. SessionEnd - Instincts (replaces auto-learn, smart-learn, workflow-edit-learn, feedback-capture)
+**When:** Once, when the session ends — not on every prompt or tool call.
 
 **Actions:**
-- ✅ Scan workflow MD files for user edits
-- ✅ Detect changes made outside of Claude sessions
-- ✅ Extract patterns from user modifications
-- ✅ Record learnings automatically
+- Reads the user prompts added to the session transcript since the last pass
+  (a byte cursor, so a resumed session never counts a correction twice)
+- Turns each reusable correction ("don't add so many comments", "never use
+  emojis") into one sighting of an instinct; task-specific feedback is skipped
+- Prunes instincts past their TTL; promotes an instinct that several projects
+  hold with high confidence to the global store
+- First run in a project: imports what the retired hooks had cached, once
 
-**Monitored Paths:**
-- `.claude/cache/run-state.json`
-- `.claude/logs/runs/*.md`
-- `docs/workflow/*.md`
-- Any `phase-*.md`, `plan.md`, `spec.md`, `requirements.md`
+**Store:** `<project>/.claude/instincts/<id>.json` (project) and
+`~/.claude/instincts/<id>.json` (global) — one plain-JSON lesson per file.
+Every limit (confidence range and step, TTL, promotion thresholds, load cap)
+is a constant at the top of `hooks/lib/instincts.cjs` — the only place it is written.
 
-**What It Learns:**
-- User preferences for formatting (headers, bullet points)
-- Verbosity preferences (content added/removed)
-- Documentation style preferences
+**Loaded by:** `session-start.cjs` — the most relevant instincts, capped in count and characters.
 
-**Example:**
-```
-🧠 Workflow Edit: Detected 2 pattern(s) from user edits to plan.md
-```
+**See / edit:** `/archon learn instincts` (`scripts/learn/instincts.cjs`).
 
-**Script:** `hooks/workflow-edit-learn.cjs`
+**Disable:** `ARCHON_LEARNING_DISABLED=true`.
+
+**Script:** `hooks/instincts.cjs` · logic `hooks/lib/instincts.cjs` + `hooks/lib/correction-detector.cjs`
 
 ---
 
@@ -567,39 +565,6 @@ Hook: 🟠 Token usage: ~145K / 200K (72%) [HIGH]
 
 ---
 
-### 7f. PostToolUse - Smart Learn (NEW in 1.16.0)
-**When:** After Write, Edit, or Bash tool completes successfully
-
-**Actions:**
-- ✅ Track successful code patterns (arrow functions, const usage, async/await)
-- ✅ Detect file modification patterns by extension
-- ✅ Learn from successful bash commands
-- ✅ Auto-create patterns after 3+ successful operations
-
-**What It Learns (automatically, no user feedback needed):**
-- Code style patterns (arrow functions, prefer const, explicit types)
-- Framework patterns (React hooks, async/await)
-- Successful command patterns
-
-**Pattern Detection:**
-| Language | Patterns Detected |
-|----------|-------------------|
-| TypeScript/JS | arrow_functions, prefer_const, async_await, explicit_types, react_hooks, error_handling |
-| Python | python_type_hints, python_async |
-| Bash | Command patterns, pipe usage, chaining |
-
-**Example:**
-```
-🧠 Smart Learn: Pattern detected! "prefer_const" in .ts files
-🧠 Smart Learn: Bash pattern! "npm" is frequently used
-```
-
-**Local Files:**
-- `.claude/cache/smart-learn-cache.json` - Success tracking cache
-
-**Script:** `hooks/smart-learn.cjs`
-
----
 
 ### 8. UserPromptSubmit - Prompt Reminder
 **When:** Every user prompt submission
@@ -687,43 +652,6 @@ Hook: plan-escalation: task scores 4 (≥3) on the escalation rubric —
 
 ---
 
-### 9. UserPromptSubmit - Auto-Learn (NEW in 1.11.0)
-**When:** Every user prompt submission
-
-**Actions:**
-- ✅ Detect correction patterns in user messages (e.g., "no", "wrong", "actually", "don't do that")
-- ✅ Detect approval patterns (e.g., "good", "great", "perfect")
-- ✅ Categorize feedback (code_style, testing, security, etc.)
-- ✅ **Deduplication** - Skips identical feedback within 24 hours
-- ✅ **Pattern detection** - Auto-creates learned patterns after 3+ similar corrections
-- ✅ **Local cache** - Saves to `.claude/cache/learned-patterns.md` + Supabase
-- ✅ Non-blocking - never interrupts user flow
-
-**Detection Patterns:**
-- Direct negations: "no", "nope", "wrong", "incorrect"
-- Corrections: "actually", "should be", "shouldn't", "instead of"
-- Modifications: "change that", "fix that", "don't do that", "remove that"
-- Preferences: "I prefer", "always use", "never use", "don't add"
-- Approvals: "good job", "great", "perfect", "looks good"
-
-**Example:**
-```
-User: "Don't add comments everywhere, only when needed"
-Hook: 🧠 Learning: Captured correction [code_style:minimal_comments] (1x)
-
-# After 3 similar corrections about comments:
-Hook: 🧠 Learning: Pattern detected! "code_style:minimal_comments" (3 occurrences)
-→ Auto-creates learned pattern in Supabase + local cache
-```
-
-**Local Files:**
-- `.claude/cache/auto-learn-cache.json` - Deduplication cache (24h window)
-- `.claude/cache/learned-patterns.md` - Human-readable patterns file
-
-**Script:** `hooks/auto-learn.cjs` (v2.0.0)
-**Requires:** `ARCHON_LEARNING_ENABLED=true`, `SUPABASE_URL`, `SUPABASE_SECRET_KEY`
-
----
 
 ### 9b. UserPromptSubmit - Prompt Logger (NEW in 3.1.0)
 **When:** Every user prompt submission (async)
@@ -838,22 +766,12 @@ Pre-compact: Workflow state saved for compact handoff
 
 ---
 
-### 12. PostToolUse - Feedback Capture
-**When:** User provides corrections or feedback
-
-**Actions:**
-- ✅ Detect user corrections (e.g., "no, that's wrong", "actually...")
-- ✅ Capture approval/rejection reasons at gates
-- ✅ Send feedback to Supabase for learning
-- ✅ Feed the self-improve skill's Analyze loop
-
-**Script:** `hooks/feedback-capture.cjs`
-**Requires:** `ARCHON_LEARNING_ENABLED=true`, `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`
-
----
-
 ### 14. Learning System Library (Updated in 1.16.0)
 **Location:** `hooks/lib/learning.cjs`
+
+Workflow events and session metrics (`lib/record-workflow-event.cjs`,
+`session-metrics.cjs`). Lessons learned from the user's corrections are NOT
+here any more: they live in the instinct store (section 0c).
 
 **Provides:**
 - ✅ **Dual-mode storage** - Supabase OR local files
@@ -1005,10 +923,9 @@ Response to User
 ## Hook Summary Table
 
 ```toon
-hooks[31]{event,name,purpose}:
-  SessionStart,Environment Injection,Auto-detect project and inject env vars
+hooks[28]{event,name,purpose}:
+  SessionStart,Environment Injection,Auto-detect project and inject env vars (+ load learned instincts)
   SessionStart,Firebase Cleanup,Clean up firebase-debug.log if not configured
-  SessionStart,Workflow Edit Detection,Detect user edits to workflow files
   SessionStart,Compact Resume,Restore workflow context after compact
   PreToolUse,Scout Block,Block scanning of node_modules/dist/vendor
   PreToolUse,Commit Attribution,Warn if git commit missing Co-Authored-By
@@ -1023,12 +940,9 @@ hooks[31]{event,name,purpose}:
   PostToolUse,Design Conformance,Flag hardcoded colors/spacing + mixed UI libs + unguarded motion
   PostToolUse,Auto Test Runner,Auto-run tests during TDD phases
   PostToolUse,Token Tracker,Estimate and warn on token usage thresholds
-  PostToolUse,Feedback Capture,Capture file edit corrections
-  PostToolUse,Smart Learn,Auto-learn from successful operations
   UserPromptSubmit,Prompt Reminder,TDD/security/approval reminders
   UserPromptSubmit,Scope Drift Detection,Warn when conversation scope diverges
   UserPromptSubmit,Plan Escalation Check,Nudge to /archon-os:plan when scope weight ≥ 3 and no plan tree
-  UserPromptSubmit,Auto-Learn,Auto-detect corrections in messages
   UserPromptSubmit,Prompt Logger,Log prompts with metadata for usage analysis
   SubagentStart,Context Injection,Auto-inject workflow context to subagents
   TeammateIdle,Idle Teammate Handler,Assign work to idle teammates (Agent Teams)
@@ -1037,6 +951,7 @@ hooks[31]{event,name,purpose}:
   Stop,Compact Handoff + Metrics,Auto-save workflow state + session metrics
   Stop,Context Auto-Refresh,Regenerate stale project-context snapshot (debounced; FEAT-008)
   PreCompact,Pre-Compact State Save,Save workflow state before auto-compact
+  SessionEnd,Instincts,Learn lessons from this session's corrections into the instinct store
 ```
 
 ---

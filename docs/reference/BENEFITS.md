@@ -388,11 +388,11 @@ audience: contributor
 
 ## Part 7 — Observability & Learning
 
-### 7.1. Learning System (`.claude/learning/` or Supabase)
+### 7.1. Learning System (instincts in `.claude/instincts/`, metrics in `.claude/learning/` or Supabase)
 
-**What:** Captures user corrections + approval rates + pattern feedback. Auto-generates `learned-rules.md` after 3+ similar corrections.
+**What:** Turns your repeated corrections into confidence-scored instincts, loaded into the next session's context.
 
-**How applied:** `hooks/auto-learn.cjs` detects correction patterns, stores them. `/archon learn analyze` synthesizes rules.
+**How applied:** `hooks/instincts.cjs` reads the session's corrections at SessionEnd and updates the instinct store; `session-start.cjs` loads the most relevant ones. `/archon learn instincts` shows and edits them; `/archon learn analyze` works on the Supabase metrics.
 
 **Why you need it:** You keep fixing the same kinds of mistakes. Learning turns corrections into persistent rules.
 

@@ -129,7 +129,7 @@ cache_contents[8]{item,description,example}:
 
 **Why `project-contexts/` instead of `cache/`?**
 - `project-contexts/` = Persistent project configuration (detection, conventions, rules)
-- `cache/` = Temporary session data (memory, auto-learn, learned patterns)
+- `cache/` = Temporary session data (memory, session-start cache). Learned lessons are not cache: they live in `instincts/`
 
 ---
 

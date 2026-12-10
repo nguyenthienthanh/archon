@@ -12,6 +12,15 @@ All notable changes to Archon OS will be documented in this file.
 
 ## [Unreleased]
 
+### Changed — one instinct store replaces four learning hooks
+
+- **Instincts** (modelled on ECC continuous-learning-v2): each lesson is one JSON file — id, trigger, lesson, domain, confidence, scope, created/last-seen, source projects, evidence count — in `<project>/.claude/instincts/` or `~/.claude/instincts/` (global). Confidence starts low and climbs per sighting to a cap; a TTL since last seen prunes; an instinct held by several projects with a high mean confidence is promoted to global. Every limit is a constant in `hooks/lib/instincts.cjs`.
+- **Learning runs once per session**, at SessionEnd (`hooks/instincts.cjs`, hook id `instincts`), over the session transcript with a byte cursor — no longer on every prompt (`auto-learn`) or every Write/Edit/Bash (`smart-learn`, `feedback-capture`), nor by scanning files at SessionStart (`workflow-edit-learn`).
+- **Session start loads the relevant instincts** — capped in count and characters, ranked by confidence plus project, stack and branch-name relevance (deterministic, ported from ECC `instinct-relevance.js`).
+- **`/archon learn instincts`** lists, shows, edits, forgets and previews instincts (`scripts/learn/instincts.cjs`).
+- **One-time migration**: the first SessionEnd in a project imports `.claude/cache/auto-learn-cache.json`, `.claude/cache/learned-patterns.md` and `.claude/learning/patterns.json` (idempotent; marked in `.claude/instincts/.state.json`). The old cache files are left on disk, unread.
+- **Removed**: `auto-learn.cjs`, `smart-learn.cjs`, `workflow-edit-learn.cjs`, `feedback-capture.cjs` (hooks 52 → 49). Dropped on purpose: smart-learn's "patterns" were inferred from the model's own successful writes and commands, not from the user (migrated at the lowest confidence, never loaded unless confirmed); feedback-capture never fired (it keyed on a `source: "assistant"` payload field Claude Code does not send); approvals and the Supabase copy of auto-learn feedback are no longer recorded. Workflow events and session metrics still go through `lib/learning.cjs` as before.
+
 ## [4.0.0-alpha.7] - 2026-12-09 (Safer gates, 3x fewer hook processes, /run sized before it loads)
 
 ### Security

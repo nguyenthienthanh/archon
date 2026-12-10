@@ -163,7 +163,7 @@ resources[8]{name,location}:
   Commands (26),commands/
   Rules (69),rules/{core|agent|workflow}/
   Skills (45),skills/
-  Hooks (52),hooks/
+  Hooks (49),hooks/
   MCP (6),.mcp.json
   AI References,docs/
   Human Docs,docs/README.md

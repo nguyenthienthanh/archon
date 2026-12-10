@@ -600,17 +600,15 @@ describe(":learning — the learning modules, in this process", () => {
     expect(await runLearning({}, [{ name: "bad" /* no run fn */ }])).toEqual(["bad"]);
   });
 
-  it("runs feedback-capture then smart-learn by default, each exposing run()", () => {
-    expect(learningRunners().map((r) => r.name)).toEqual(["feedback-capture", "smart-learn"]);
-    expect(typeof require("../../archon-os/hooks/feedback-capture.cjs").run).toBe("function");
-    expect(typeof require("../../archon-os/hooks/smart-learn.cjs").run).toBe("function");
+  it("runs no learner per tool call by default (instincts learn at SessionEnd)", () => {
+    expect(learningRunners().map((r) => r.name)).toEqual([]);
   });
 
-  it("appends the reflection queue only when ARCHON_REFLECTION_QUEUE is on", () => {
+  it("adds the reflection queue only when ARCHON_REFLECTION_QUEUE is on", () => {
     const saved = process.env.ARCHON_REFLECTION_QUEUE;
     try {
       process.env.ARCHON_REFLECTION_QUEUE = "true";
-      expect(learningRunners().map((r) => r.name)).toEqual(["feedback-capture", "smart-learn", "reflection-queue"]);
+      expect(learningRunners().map((r) => r.name)).toEqual(["reflection-queue"]);
     } finally {
       if (saved === undefined) delete process.env.ARCHON_REFLECTION_QUEUE;
       else process.env.ARCHON_REFLECTION_QUEUE = saved;

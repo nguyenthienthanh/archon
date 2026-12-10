@@ -5,18 +5,18 @@
     "skills": { "total": 45 },
     "rules": { "total": 69, "core": 20, "agent": 20, "workflow": 29 },
     "commands": 26,
-    "hooks": 52,
+    "hooks": 49,
     "mcpServers": { "total": 6, "enabled": 6 },
-    "scripts": 127,
+    "scripts": 128,
     "registeredAgentFiles": 15,
     "registeredCommandFiles": 26
   },
   "performance": {
     "alwaysLoaded": "frontmatter name + description of skills, agents and commands (chars / 4)",
     "alwaysLoadedLines": 86,
-    "alwaysLoadedChars": 15191,
-    "alwaysLoadedTokens": 3797,
-    "frontmatterChars": { "skills": 8775, "agents": 2831, "commands": 3585 },
+    "alwaysLoadedChars": 15228,
+    "alwaysLoadedTokens": 3807,
+    "frontmatterChars": { "skills": 8791, "agents": 2844, "commands": 3593 },
     "savingsPercent": 97,
     "overheadPercent": 1,
     "runCost": {
@@ -26,8 +26,8 @@
     }
   },
   "codebase": {
-    "cjsLines": 34181,
-    "mdLines": 24061,
+    "cjsLines": 33507,
+    "mdLines": 23979,
     "shLines": 15325,
     "totalFiles": 501
   }

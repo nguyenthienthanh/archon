@@ -119,7 +119,7 @@
  *
  * USAGE (from hooks.json)
  *   node dispatch.cjs scout-block pre-flight-validate 'commit-attribution+@Bash'
- *   node dispatch.cjs '>tool-call-tracer+CLAUDE_HOOK_PHASE=pre' auto-learn
+ *   node dispatch.cjs '>tool-call-tracer+CLAUDE_HOOK_PHASE=pre' scope-drift
  */
 
 "use strict";
@@ -250,15 +250,16 @@ function reflectionQueueEnabled() {
 }
 
 /**
- * The learning modules, resolved lazily so a require() failure in one cannot
- * take the others down. Each entry is a `(input) => Promise|void` that
- * self-filters by tool.
+ * The PostToolUse learning modules, resolved lazily so a require() failure in
+ * one cannot take the others down. Each entry is a `(input) => Promise|void`
+ * that self-filters by tool.
+ *
+ * Lessons from the user are no longer learned per tool call: hooks/instincts.cjs
+ * reads the transcript once, at SessionEnd (it replaced feedback-capture and
+ * smart-learn, which used to be the first two entries here).
  */
 function learningRunners() {
-  const runners = [
-    { name: "feedback-capture", run: (input) => require("./feedback-capture.cjs").run(input) },
-    { name: "smart-learn", run: (input) => require("./smart-learn.cjs").run(input) },
-  ];
+  const runners = [];
   // KG-2.3: opt-in only. Off by default; appended (never inserted) when
   // ARCHON_REFLECTION_QUEUE is enabled. reflection-queue never throws.
   if (reflectionQueueEnabled()) {
@@ -281,11 +282,8 @@ function learningRunners() {
 /**
  * PostToolUse learning: hand the SAME parsed payload to each learning module's
  * run(), one after the other, each isolated. (This was learning-dispatch.cjs, a
- * second dispatcher with a process of its own.)
- *
- * Why the raw payload rather than each module's own main(): feedback-capture
- * reads data.source / data.is_assistant to tell an AI write from a user
- * correction, and hook-runtime's input whitelist drops both.
+ * second dispatcher with a process of its own.) Runners get the raw payload,
+ * not hook-runtime's whitelisted copy, so a runner can read any field.
  *
  * Never throws. Resolves to the names of the runners that failed.
  */
