@@ -12,6 +12,30 @@ All notable changes to Archon OS will be documented in this file.
 
 ## [Unreleased]
 
+### Optional packs — lean core (wave: packs)
+
+- **Domain parts of the plugin are now optional packs.** `hooks/packs.json` is the one table:
+  `jira` (jira-auto-fetch), `design` (design-conformance, six design skills, Figma MCP), `mobile`
+  (mobile agent), `playwright`, `vitest` and `firebase` (their MCP servers). Everything it does not
+  list is `core`. A pack is on when `ARCHON_PACKS` names it (`all` = the old behaviour, `auto,jira`
+  = detected plus jira), else when the project matches its `detect` rule (root files,
+  `package.json` deps, env, or another active pack). Default is auto-detect.
+- **Hooks of an unused pack do not run.** `hook-flags.isHookEnabled()` — the gate profiles
+  already use — also checks the hook's pack; core hooks pay nothing, a pack hook ~0.05 ms.
+- **Skills and agents cannot be unloaded per project** (Claude Code has no such setting; plugin
+  skills ignore `skillOverrides`). session-start prints one `📦 Packs — not used by this project`
+  line and `agent-detector` does not route to what it names.
+- **MCP tools of unused packs are hidden by `/project init`** via `scripts/project-packs.cjs
+  --write`: `permissions.deny` rules `mcp__plugin_archon-os_<server>__*` in
+  `.claude/settings.local.json`, recomputed on each run. The servers still start —
+  `disabledMcpjsonServers` only covers a project's own `.mcp.json`; the script lists the `/mcp`
+  toggles that stop them.
+- **`scripts/ci/validate-packs.cjs`** (enforced by its jest suite): every listed name exists on
+  disk, sits in one pack, and no minimal-profile or fail-closed hook leaves core.
+- Measured on a plain Node project (`hook-bench`, auto vs `ARCHON_PACKS=all`): process counts per
+  event unchanged (both pack hooks were already chain members); wall time equal within noise.
+  The saving is context, not latency: 6 skills and 1 agent not routed to and 4 MCP servers' tools hidden.
+
 ### Parallel plan batches in git worktrees (wave: parallel-plan)
 
 - **`/archon-os:plan parallel` runs independent tasks side by side.** New

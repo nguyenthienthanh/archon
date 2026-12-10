@@ -3,6 +3,8 @@
  *
  *   ARCHON_HOOK_PROFILE=minimal|standard|strict   (default standard)
  *   ARCHON_DISABLED_HOOKS=id1,id2                  (always wins)
+ *   ARCHON_PACKS=auto|all|<pack>,…                 (hooks in an inactive optional
+ *                                                  pack are skipped; lib/packs.cjs)
  *
  * A hook's id is its script name without `.cjs` (dispatch spec `>scout-block+…`
  * → `scout-block`; built-in `:learning` → `learning`; run-hook
@@ -25,6 +27,7 @@
 
 const fs = require('node:fs');
 const path = require('node:path');
+const packs = require('./packs.cjs');
 
 const VALID_PROFILES = ['minimal', 'standard', 'strict'];
 const DEFAULT_PROFILES = ['standard', 'strict'];
@@ -76,7 +79,15 @@ function isHookEnabled(hookId, env = process.env) {
     }
     return false;
   }
-  return profilesFor(id).includes(getHookProfile(env));
+  if (!profilesFor(id).includes(getHookProfile(env))) return false;
+  // Optional packs (hooks/packs.json): a hook in a pack the project does not
+  // use is skipped. Core hooks never pay for detection.
+  const pack = packs.packOf('hooks', id);
+  if (pack === packs.CORE) return true;
+  const root = env.ARCHON_PROJECT_ROOT
+    ? path.resolve(env.ARCHON_PROJECT_ROOT)
+    : require('./hook-runtime.cjs').findProjectRoot();
+  return packs.activePacks(env, root).has(pack);
 }
 
 /**

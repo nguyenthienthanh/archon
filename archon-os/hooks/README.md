@@ -914,6 +914,7 @@ whether it runs inside a `dispatch.cjs` chain or is launched on its own through
 |---|---|---|
 | `ARCHON_HOOK_PROFILE` | `standard` | `minimal` · `standard` · `strict`. Which profiles each hook runs under, and why, is the table in [`hook-profiles.json`](hook-profiles.json). `minimal` keeps the gates that block or warn on unsafe actions (scout-block, pre-flight-validate, research-write-guard, security-critical-warn, security-scan, mcp-call-gate, task-completed) and compaction state (compact-handoff, post-compact). `standard` is everything that ran by default before profiles existed, minus the per-edit `/project init` nag. `strict` adds that nag (`project-context-reminder`). Unknown values mean `standard`. |
 | `ARCHON_DISABLED_HOOKS` | — | Comma-separated hook ids to switch off whatever the profile (`prompt-logger,auto-test-runner`). An id is the script name without `.cjs`; dispatch built-ins drop the `:` (`learning`). Disabling a fail-closed gate (`"failClosed": true` in `hook-profiles.json`) prints one stderr line per hook invocation: `[archon] security gate "<id>" is disabled by ARCHON_DISABLED_HOOKS …`. |
+| `ARCHON_PACKS` | auto | Optional packs — see [Packs](#packs-optional-domains) below. Unset or `auto` = detect from the project; `all` = every pack (the behaviour before packs); `jira,design` = exactly those; `auto,jira` = detected plus jira; `core` / `none` = core only. |
 | `ARCHON_PREFLIGHT_DISABLED` | — | `true` turns off `pre-flight-validate` for the session (not recommended: secret-leak and path checks go too). Path policy: under `$HOME`, **writes** are refused to credential stores and persistence points (`HOME_PROTECTED`: shell profiles, `~/.claude/settings*.json`, `~/.claude/hooks`, launch agents, `.secrets`, `.ssh`, …); **reads** only to credential stores (`HOME_READ_PROTECTED`), so `~/.zshrc` and `~/.claude/settings.json` stay readable. Editing user-level settings is therefore blocked on purpose; for an intended edit use the single-use `/archon-os:preflight bypass <reason>` ([`commands/preflight.md`](../commands/preflight.md)) rather than this switch. Both lists live in `scripts/preflight/check-path-safety.sh` and `hooks/lib/preflight-checks.cjs` (drift-tested). |
 | `ARCHON_HOOK_INPUT_MAX_BYTES` | `1048576` | Stdin cap. A larger payload (a Write of a big file) makes the hook — or the whole chain — exit 0 without output; with `HOOK_LOG_LEVEL=debug` one `stdin_oversized` record goes to stderr. Exception: when a fail-closed gate (`"failClosed": true` in `hook-profiles.json`: scout-block, pre-flight-validate, research-write-guard, mcp-call-gate) is enabled in the chain, the call is **blocked** (exit 2, reason on stderr) — a gate that could not read the input never waves it through. |
 | `ARCHON_HOOK_DEADLINE_MS` | `600000` | Hard deadline after which a hook process exits 0. Independently, a hook process exits within ~2 s once the process that started it (Claude Code) is gone. |
@@ -924,6 +925,34 @@ whether it runs inside a `dispatch.cjs` chain or is launched on its own through
 Each hook also keeps its own `ARCHON_<NAME>_DISABLED`-style switch, listed in
 its section above. `scripts/ci/validate-hook-profiles.cjs` fails when a hook in
 `hooks.json` has no row in `hook-profiles.json`, or a row names no hook.
+
+### Packs (optional domains)
+
+A project that does not use Firebase, Jira, UI design, mobile, Playwright or
+Vitest should not run their hooks or be steered to their skills. Those parts
+are grouped into **packs** in ONE table, [`packs.json`](packs.json): each pack
+lists its hooks, skills, agents, commands and MCP servers, and how to detect
+it (`files` in the project root, `deps` in `package.json`, `env` variables,
+or another active pack). Everything the table does not list is **core** and
+always on. Profiles say *how strict*; packs say *which domain* — a hook runs
+only when both allow it.
+
+What "inactive" can mean is limited by what Claude Code lets a plugin do:
+
+| Component | When its pack is inactive |
+|---|---|
+| hooks | skipped by `lib/hook-flags.cjs` `isHookEnabled()` — the same gate as profiles, in `dispatch.cjs` and `run-hook.cjs` |
+| skills, agents, commands | still registered: Claude Code has no per-project switch for a plugin's skill or agent, and plugin skills ignore `skillOverrides`. session-start prints one `📦 Packs — not used by this project: …` line and `agent-detector` does not route to what it names |
+| MCP servers | `/project init` runs `scripts/project-packs.cjs --write`, which adds `mcp__plugin_archon-os_<server>__*` to `permissions.deny` in `.claude/settings.local.json` (removes the tools from context). The server process still starts — `disabledMcpjsonServers` covers only a project's own `.mcp.json`; the per-project switch for a plugin server is the `/mcp` panel, so the script prints which servers to toggle there |
+
+Detection reads the project root only (no recursion): in a monorepo whose
+root `package.json` does not list the framework, set `ARCHON_PACKS`.
+`firebase-cleanup` and `playwright-reaper` stay core on purpose: the first
+removes the debug log the Firebase MCP leaves in projects *without* Firebase,
+the second also reaps orphaned jest workers. A hook that runs under `minimal`
+or is fail-closed can never leave core.
+`scripts/ci/validate-packs.cjs` fails when a pack names something not on disk,
+a component sits in two packs, or a safety gate is moved out of core.
 
 ### Provided by Claude Code
 

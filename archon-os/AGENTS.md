@@ -159,13 +159,14 @@ core_paths[13]{topic,path}:
 ## 📦 Resources (Single Source of Component Counts)
 
 ```toon
-resources[8]{name,location}:
+resources[9]{name,location}:
   Agents (16),agents/
   Commands (26),commands/
   Rules (69),rules/{core|agent|workflow}/
   Skills (45),skills/
   Hooks (49),hooks/
   MCP (5),.mcp.json
+  Optional packs (ARCHON_PACKS),hooks/packs.json — hooks/README.md § Packs
   AI References,docs/
   Human Docs,docs/README.md
 ```

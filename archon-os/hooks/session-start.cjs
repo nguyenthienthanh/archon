@@ -207,6 +207,19 @@ function emitHostExtensions() {
 }
 
 /**
+ * Name the optional packs (hooks/packs.json) this project does not use, so
+ * routing leaves their skills and agents alone — Claude Code cannot unload a
+ * plugin's skill or agent per project. Nothing when every pack is active.
+ * Never breaks session start.
+ */
+function emitPacks() {
+  try {
+    const msg = require('./lib/packs.cjs').formatPacksLine(process.env, findProjectRoot());
+    if (msg) console.log(msg);
+  } catch { /* non-blocking */ }
+}
+
+/**
  * Load the most relevant learned instincts (lib/instincts.cjs: ≤6, ≤8,000
  * chars, ranked by confidence + project/stack/branch relevance; no model call).
  * Off with ARCHON_LEARNING_DISABLED=true. Never breaks session start.
@@ -309,6 +322,7 @@ async function main() {
       emitContextStalenessBanner();
       emitContextBudgetWarning();
       emitHostExtensions();
+      emitPacks();
       emitInstincts();
       process.exit(0);
     }
@@ -478,6 +492,7 @@ async function main() {
     emitContextStalenessBanner();
     emitContextBudgetWarning();
     emitHostExtensions();
+    emitPacks();
     emitInstincts();
 
     // Check if statusLine is configured — one-time hint

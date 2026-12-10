@@ -125,6 +125,9 @@ function timeTogether(cmds, stdin, fx) {
     CLAUDE_PROJECT_DIR: fx.project,
     // Time a profile: ARCHON_HOOK_PROFILE=minimal node hook-bench.cjs
     ...(process.env.ARCHON_HOOK_PROFILE ? { ARCHON_HOOK_PROFILE: process.env.ARCHON_HOOK_PROFILE } : {}),
+    // Compare packs: ARCHON_PACKS=all node hook-bench.cjs (unset = auto-detect;
+    // the fixture is a plain Node project, so every optional pack is off).
+    ...(process.env.ARCHON_PACKS ? { ARCHON_PACKS: process.env.ARCHON_PACKS } : {}),
   };
   const start = process.hrtime.bigint();
   return Promise.all(cmds.map((c) => new Promise((resolve) => {
