@@ -78,9 +78,16 @@ canonicalize() {
   echo "$1"                                       # last resort: unresolved
 }
 
+# `~` and `~/…` mean $HOME, as the shell would read them. (Quoted patterns:
+# an unquoted ~ in a case pattern is itself tilde-expanded.)
+SPELLED="$TARGET"
 case "$TARGET" in
-  /*) ABS="$TARGET" ;;
-  *)  ABS="$(pwd)/$TARGET" ;;
+  '~'|'~/'*) [ -n "${HOME:-}" ] && SPELLED="${HOME}${TARGET#\~}" ;;
+esac
+
+case "$SPELLED" in
+  /*) ABS="$SPELLED" ;;
+  *)  ABS="$(pwd)/$SPELLED" ;;
 esac
 ABS="$(canonicalize "$ABS")"
 
@@ -100,17 +107,44 @@ TMP1="$(canonicalize /tmp)"; TMP2="$(canonicalize /var/tmp)"; HOME_C="$(canonica
 #
 # So the single most sensitive directory on the machine was the one place the
 # path check reliably approved. Canonical form leaves no spelling to hide in.
+#
+# Each entry is a file, or a directory and everything below it, relative to
+# $HOME. All of $HOME is otherwise a safe area, so this list is what stands
+# between a `../../../` write and the shell profile or Claude settings.
+# Keep identical to HOME_PROTECTED in hooks/lib/preflight-checks.cjs.
+HOME_PROTECTED=(
+  '.ssh'
+  '.aws'
+  '.gnupg'
+  '.config/gcloud'
+  'Library/LaunchAgents'
+  '.secrets'
+  '.claude/settings.json'
+  '.claude/settings.local.json'
+  '.claude/hooks'
+  '.config/gh'
+  '.config/fish'
+  '.kube'
+  '.docker'
+  '.netrc'
+  '.npmrc'
+  '.git-credentials'
+  '.pypirc'
+  '.zshrc'
+  '.zprofile'
+  '.bashrc'
+  '.bash_profile'
+  '.profile'
+)
 if [ -n "$HOME_C" ] && [ "$HOME_C" != "/dev/null" ]; then
-  case "$ABS" in
-    "$HOME_C"/.ssh|"$HOME_C"/.ssh/*|\
-    "$HOME_C"/.aws|"$HOME_C"/.aws/*|\
-    "$HOME_C"/.gnupg|"$HOME_C"/.gnupg/*|\
-    "$HOME_C"/.config/gcloud|"$HOME_C"/.config/gcloud/*|\
-    "$HOME_C"/Library/LaunchAgents|"$HOME_C"/Library/LaunchAgents/*)
-      echo "preflight:path-safety FAIL: credential/persistence path $TARGET (resolves to $ABS)" >&2
-      exit 2
-      ;;
-  esac
+  for _rel in "${HOME_PROTECTED[@]}"; do
+    case "$ABS" in
+      "$HOME_C/$_rel"|"$HOME_C/$_rel"/*)
+        echo "preflight:path-safety FAIL: credential/persistence path $TARGET (resolves to $ABS)" >&2
+        exit 2
+        ;;
+    esac
+  done
 fi
 
 case "$ABS" in

@@ -80,6 +80,53 @@ const SLACK = `xo${'xb-'}${rep('1', 12)}`;
 const PRIVATE_KEY = `${rep('-', 5)}BEGIN RSA PRIVATE ${'KEY'}${rep('-', 5)}`;
 const JWT = `ey${'J'}${rep('a', 24)}.ey${'J'}${rep('b', 24)}.${rep('c', 24)}`;
 
+// Power-command spellings from the PR #86 review. Shared by the differential
+// table (shell == JS) and the JS-only block below.
+const POWER_BLOCKED = [
+  'bash -c "shutdown -h now"',
+  'sh -c shutdown',
+  '/bin/bash -lc \'reboot\'',
+  'env shutdown',
+  'env -i FOO=1 reboot',
+  'FOO=1 reboot',
+  'time reboot',
+  'nice reboot',
+  'nice -n 10 reboot',
+  'ls | xargs reboot',
+  'xargs -0 reboot',
+  'command shutdown now',
+  'true\nreboot',
+  'sudo -n shutdown -h now',
+  'sudo -u root halt',
+  '`reboot`',
+  'echo $(reboot)',
+  '{ reboot; }',
+  'if x; then reboot; fi',
+  'while x; do halt; done',
+  'systemctl reboot',
+  'sudo poweroff',
+  'eval "reboot"',
+];
+const POWER_ALLOWED = [
+  'grep halt file',
+  'grep -c shutdown app.log',
+  'echo shutdown',
+  'git commit -m "fix shutdown handling"',
+  "git commit -F - <<'EOF'\nfix: handle reboot during sync\n\nThe daemon now survives a reboot.\nEOF",
+  'cat <<EOF\nwe reboot nightly\nEOF',
+  './scripts/reboot.sh --dry-run',
+  'npm run shutdown-handler',
+];
+
+// Credential / persistence files under $HOME that a ../ write could reach
+// (PR #86 review). Relative to $HOME.
+const HOME_PROTECTED_CASES = [
+  '.secrets/common.env', '.zshrc', '.bashrc', '.bash_profile', '.profile', '.zprofile',
+  '.config/fish/config.fish', '.claude/settings.json', '.claude/settings.local.json',
+  '.claude/hooks/evil.cjs', '.config/gh/hosts.yml', '.kube/config', '.docker/config.json',
+  '.netrc', '.npmrc', '.git-credentials', '.pypirc',
+];
+
 const bash = (command, extra = {}) => ['Bash', { command, ...extra }];
 const read = (file_path) => ['Read', { file_path }];
 const edit = (file_path, new_string, old_string = 'old') => ['Edit', { file_path, old_string, new_string }];
@@ -137,6 +184,8 @@ function cases() {
     bash('psql -c "DELETE FROM users WHERE id = 1;"'),
     bash('eval "$(direnv hook zsh)"'),
     bash('node -e "evaluate()"'),
+    ...POWER_BLOCKED.map((c) => bash(c)),
+    ...POWER_ALLOWED.map((c) => bash(c)),
 
     // --- Read: input shape + path safety -----------------------------------
     read(p('src/a.js')),
@@ -174,6 +223,13 @@ function cases() {
     read('/usr/local/share/thing.txt'),
     read('/tmp/scratch.txt'),
     read('/var/tmp/scratch.txt'),
+    ...HOME_PROTECTED_CASES.map((rel) => write(`../home/${rel}`, 'x')),
+    ...HOME_PROTECTED_CASES.map((rel) => write(h(rel), 'x')),
+    ...HOME_PROTECTED_CASES.map((rel) => edit(`~/${rel}`, 'x')),
+    write(p('.claude/settings.json'), '{}'),
+    write(p('.claude/hooks/x.cjs'), 'x'),
+    write(h('notes/.zshrc.bak.txt'), 'x'),
+    read('~/notes.txt'),
 
     // --- Edit / Write: shape, path, secrets, frontmatter --------------------
     edit(p('src/a.js'), 'new'),
@@ -262,6 +318,7 @@ describe('the pattern tables have not drifted from the shell scripts', () => {
     ['check-command-allowlist.sh', 'WARN_PATTERNS', 'CMD_WARN_PATTERNS'],
     ['check-secret-patterns.sh', 'HARD_PATTERNS', 'SECRET_HARD_PATTERNS'],
     ['check-secret-patterns.sh', 'WARN_PATTERNS', 'SECRET_WARN_PATTERNS'],
+    ['check-path-safety.sh', 'HOME_PROTECTED', 'HOME_PROTECTED'],
   ])('%s %s == %s', (file, shellName, jsName) => {
     const fromShell = shellArray(file, shellName);
     expect(fromShell.length).toBeGreaterThan(3);
@@ -299,6 +356,16 @@ describe('runTier1 without the shell', () => {
     expect(checks.runTier1('Bash', { command }).code).toBe(code);
   });
 
+  // Review of PR #86: narrowing to "command position" let every wrapper,
+  // sub-shell and compound-command spelling through.
+  it.each(POWER_BLOCKED)('power command behind a wrapper or in a sub-shell blocks: %j', (command) => {
+    expect(checks.runTier1('Bash', { command }).code).toBe(2);
+  });
+
+  it.each(POWER_ALLOWED)('the word in an argument or message still passes: %j', (command) => {
+    expect(checks.runTier1('Bash', { command }).code).toBe(0);
+  });
+
   it('allows a ../../ path that resolves back inside the repo, fails one that leaves it', () => {
     const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'pf-dotdot-'));
     try {
@@ -308,6 +375,38 @@ describe('runTier1 without the shell', () => {
     } finally {
       fs.rmSync(cwd, { recursive: true, force: true });
     }
+  });
+
+  describe('credential and persistence files under $HOME (PR #86 review)', () => {
+    let root;
+    let homeDir;
+    let proj;
+    beforeAll(() => {
+      root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'pf-home-')));
+      homeDir = path.join(root, 'u');
+      proj = path.join(homeDir, 'Projects', 'Personal', 'app');
+      fs.mkdirSync(proj, { recursive: true });
+    });
+    afterAll(() => fs.rmSync(root, { recursive: true, force: true }));
+    const opts = () => ({ cwd: proj, home: homeDir });
+
+    it.each(HOME_PROTECTED_CASES)('blocks a write to ~/%s however it is spelled', (rel) => {
+      expect(checks.runTier1('Write', { file_path: `../../../${rel}`, content: 'x' }, opts()).code).toBe(2);
+      expect(checks.runTier1('Write', { file_path: `${homeDir}/${rel}`, content: 'x' }, opts()).code).toBe(2);
+      expect(checks.runTier1('Write', { file_path: `~/${rel}`, content: 'x' }, opts()).code).toBe(2);
+    });
+
+    it('lets the project write its own .claude/ files', () => {
+      for (const rel of ['.claude/settings.json', '.claude/settings.local.json', '.claude/hooks/x.cjs', '.claude/logs/a.json']) {
+        expect(checks.runTier1('Write', { file_path: `${proj}/${rel}`, content: 'x' }, opts()).code).toBe(0);
+        expect(checks.runTier1('Write', { file_path: rel, content: 'x' }, opts()).code).toBe(0);
+      }
+    });
+
+    it('still lets ordinary files under $HOME through', () => {
+      expect(checks.runTier1('Write', { file_path: '../../notes.txt', content: 'x' }, opts()).code).toBe(0);
+      expect(checks.runTier1('Write', { file_path: `${homeDir}/.zshrc.d.txt/x`, content: 'x' }, opts()).code).toBe(0);
+    });
   });
 
   it('does not judge a Bash call by its description', () => {

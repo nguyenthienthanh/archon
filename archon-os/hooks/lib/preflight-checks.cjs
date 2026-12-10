@@ -75,6 +75,8 @@ function ereToRegExp(ere) {
     while (j < ere.length && ere[j] !== ']') {
       if (ere.startsWith('[:space:]', j)) { body += ' \\t\\n\\r\\v\\f'; j += 9; }
       else if (ere.startsWith('[:digit:]', j)) { body += '0-9'; j += 9; }
+      else if (ere.startsWith('[:alnum:]', j)) { body += 'A-Za-z0-9'; j += 9; }
+      else if (ere.startsWith('[:cntrl:]', j)) { body += '\\x00-\\x1f\\x7f'; j += 9; }
       else if (ere[j] === '\\') { body += '\\\\'; j += 1; }
       else if (ere[j] === '[') { body += '\\['; j += 1; }
       else { body += ere[j]; j += 1; }
@@ -155,11 +157,13 @@ const CMD_HARD_BLOCK = [
   'mkfs\\.[a-z0-9]+',
   'dd[[:space:]]+if=/dev/(zero|random|urandom)[[:space:]]+of=',
   ':\\(\\)\\{[[:space:]]*:\\|:&[[:space:]]*\\};:',
-  // Power commands in command position only — the bare word used to match
-  // anywhere, so `grep shutdown`, a commit message, or `asphalt` was blocked.
-  '(^|[;&|(]|sudo|exec|nohup)[[:space:]]*(/[^[:space:]]*/)?shutdown([[:space:]]|$)',
-  '(^|[;&|(]|sudo|exec|nohup)[[:space:]]*(/[^[:space:]]*/)?reboot([[:space:]]|$)',
-  '(^|[;&|(]|sudo|exec|nohup)[[:space:]]*(/[^[:space:]]*/)?halt([[:space:]]|$)',
+  // Power commands in command position only, so `grep shutdown`, `echo halt`
+  // or a commit message passes. Command position = start, a newline or other
+  // control char, ; & | ( { ` ! $( , then/do/else, or `sh|bash|zsh|su -c`; then
+  // any run of wrappers (sudo/doas with flags, env with flags or VAR=x, a bare
+  // VAR=x, time, nohup, command, exec, eval, nice, xargs, systemctl); then an
+  // optional quote and /path/. See check-command-allowlist.sh.
+  '(^|[;&|({`!]|[[:cntrl:]]|\\$\\(|(^|[^[:alnum:]_])(then|do|else)[[:space:]]|(^|[^[:alnum:]_])((ba|z|da|k)?sh|su)[[:space:]]+(-[[:alnum:]]+[[:space:]]+)*-[[:alnum:]]*c[[:space:]]+)[[:space:]]*((sudo|doas)([[:space:]]+-[^[:space:]]+([[:space:]]+[^-[:space:]][^[:space:]]*)?)*[[:space:]]+|env([[:space:]]+(-[^[:space:]]+|[^[:space:]=]+=[^[:space:]]*))*[[:space:]]+|[A-Za-z_][A-Za-z0-9_]*=[^[:space:]]*[[:space:]]+|(time|nohup|command|exec|eval)[[:space:]]+|nice([[:space:]]+-[^[:space:]]+([[:space:]]+-?[0-9]+)?)*[[:space:]]+|xargs([[:space:]]+-[^[:space:]]+)*[[:space:]]+|systemctl([[:space:]]+-[^[:space:]]+)*[[:space:]]+)*[^[:alnum:][:space:]]?(/[^[:space:]]*/)?(shutdown|reboot|halt|poweroff)([^[:alnum:]_.-]|$)',
   'init[[:space:]]+0',
   'chmod[[:space:]]+-R[[:space:]]+777[[:space:]]+/',
   'chown[[:space:]]+-R[[:space:]]+root',
@@ -261,10 +265,41 @@ function checkCommandAllowlist(cmd) {
 
 const SYSTEM_FILES = new Set(['/etc/passwd', '/etc/shadow', '/etc/sudoers']);
 const SYSTEM_DIRS = ['/etc/sudoers.d/', '/root/', '/proc/', '/sys/', '/dev/'];
-const HOME_CREDENTIAL_DIRS = ['.ssh', '.aws', '.gnupg', '.config/gcloud', 'Library/LaunchAgents'];
+// Credential stores and persistence points under $HOME (a file, or a directory
+// and everything below it). All of $HOME is otherwise a safe area, so this list
+// is what stands between a `../../../` write and the user's shell profile or
+// Claude settings. Keep identical to HOME_PROTECTED in check-path-safety.sh.
+// A project's own .claude/ is not under $HOME/.claude unless the project IS
+// $HOME, in which case it is protected too (fail closed).
+const HOME_PROTECTED = [
+  '.ssh',
+  '.aws',
+  '.gnupg',
+  '.config/gcloud',
+  'Library/LaunchAgents',
+  '.secrets',
+  '.claude/settings.json',
+  '.claude/settings.local.json',
+  '.claude/hooks',
+  '.config/gh',
+  '.config/fish',
+  '.kube',
+  '.docker',
+  '.netrc',
+  '.npmrc',
+  '.git-credentials',
+  '.pypirc',
+  '.zshrc',
+  '.zprofile',
+  '.bashrc',
+  '.bash_profile',
+  '.profile',
+];
 
 function checkPathSafety(target, { cwd = process.cwd(), home = process.env.HOME } = {}) {
   if (!target) return PASS;
+  // `~` and `~/…` mean $HOME, as the shell would read them.
+  const spelled = (target === '~' || target.startsWith('~/')) && home ? `${home}${target.slice(1)}` : target;
 
   // Judged after canonicalization (below): a `../../` that lands back inside
   // the repo is a monorepo hop, not an escape.
@@ -278,12 +313,12 @@ function checkPathSafety(target, { cwd = process.cwd(), home = process.env.HOME 
   }
 
   // Canonical form leaves a traversal or a symlink no spelling to hide in.
-  const abs = realpathLoose(target.startsWith('/') ? target : `${cwd}/${target}`);
+  const abs = realpathLoose(spelled.startsWith('/') ? spelled : `${cwd}/${spelled}`);
   const repoRoot = realpathLoose(cwd);
   const homeC = realpathLoose(home || '/dev/null');
 
   if (homeC && homeC !== '/dev/null') {
-    for (const dir of HOME_CREDENTIAL_DIRS) {
+    for (const dir of HOME_PROTECTED) {
       const store = `${homeC}/${dir}`;
       if (abs === store || abs.startsWith(`${store}/`)) {
         return verdict(2, `preflight:path-safety FAIL: credential/persistence path ${target} (resolves to ${abs})`);
@@ -440,6 +475,7 @@ module.exports = {
   // Exported for the drift test, which compares them with the .sh arrays.
   CMD_HARD_BLOCK,
   CMD_WARN_PATTERNS,
+  HOME_PROTECTED,
   SECRET_HARD_PATTERNS,
   SECRET_WARN_PATTERNS,
 };

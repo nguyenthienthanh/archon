@@ -122,6 +122,18 @@ All notable changes to Archon OS will be documented in this file.
   `shutdown` / `reboot` / `halt` matched anywhere, so a grep for the word or a commit message
   mentioning it was hard-blocked; and a `../../` path that resolves back inside the repo was
   failed. Both fixed in the shell scripts and the in-process port. Corpus FP rate 42% -> 8%.
+- **pre-flight: "command position" now covers wrappers and sub-shells.** The narrowing above let
+  `bash -c "shutdown -h now"`, `env|time|nice|xargs|command reboot`, `true⏎reboot`, `` `reboot` ``,
+  `{ reboot; }`, `then reboot` and `systemctl reboot` through, and dropped `sudo -n shutdown` /
+  `sudo -u root halt` to a WARN. One pattern (shell and port) now blocks all of these, plus
+  `poweroff`; `grep halt`, `grep -c shutdown`, `echo shutdown` and commit messages still pass.
+- **pre-flight: protected paths under `$HOME` beyond `.ssh` / `.aws`.** With `../` judged after
+  resolving and all of `$HOME` a safe area, `../../../.zshrc` or `../../../.secrets/common.env`
+  passed. `HOME_PROTECTED` (one list, mirrored in `check-path-safety.sh` and the port, drift-tested)
+  now also holds `.secrets`, `~/.claude/settings*.json`, `~/.claude/hooks`, `.config/gh`,
+  `.config/fish`, `.kube`, `.docker`, `.netrc`, `.npmrc`, `.git-credentials`, `.pypirc` and the
+  shell profiles, for Read, Edit and Write, spelled absolute, `~/…` or via `../`. A project's own
+  `.claude/` stays writable.
 
 ### Hooks: profiles, quiet exits, loop warnings
 

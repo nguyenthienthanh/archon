@@ -157,9 +157,13 @@ HARD_BLOCK=(
   'mkfs\.[a-z0-9]+'                                # mkfs.* (filesystem create)
   'dd[[:space:]]+if=/dev/(zero|random|urandom)[[:space:]]+of='
   ':\(\)\{[[:space:]]*:\|:&[[:space:]]*\};:'      # fork bomb
-  '(^|[;&|(]|sudo|exec|nohup)[[:space:]]*(/[^[:space:]]*/)?shutdown([[:space:]]|$)'  # command position only:
-  '(^|[;&|(]|sudo|exec|nohup)[[:space:]]*(/[^[:space:]]*/)?reboot([[:space:]]|$)'    # `grep shutdown`, a commit
-  '(^|[;&|(]|sudo|exec|nohup)[[:space:]]*(/[^[:space:]]*/)?halt([[:space:]]|$)'      # message, `asphalt` all pass
+  # Power commands in command position only (`grep shutdown`, `echo halt`, a
+  # commit message, `asphalt` all pass). Command position = start, a newline or
+  # other control char, ; & | ( { ` ! $( , then/do/else, or `sh|bash|zsh|su -c`;
+  # then any run of wrappers (sudo/doas with flags, env with flags or VAR=x, a
+  # bare VAR=x, time, nohup, command, exec, eval, nice, xargs, systemctl); then
+  # an optional quote and /path/.
+  '(^|[;&|({`!]|[[:cntrl:]]|\$\(|(^|[^[:alnum:]_])(then|do|else)[[:space:]]|(^|[^[:alnum:]_])((ba|z|da|k)?sh|su)[[:space:]]+(-[[:alnum:]]+[[:space:]]+)*-[[:alnum:]]*c[[:space:]]+)[[:space:]]*((sudo|doas)([[:space:]]+-[^[:space:]]+([[:space:]]+[^-[:space:]][^[:space:]]*)?)*[[:space:]]+|env([[:space:]]+(-[^[:space:]]+|[^[:space:]=]+=[^[:space:]]*))*[[:space:]]+|[A-Za-z_][A-Za-z0-9_]*=[^[:space:]]*[[:space:]]+|(time|nohup|command|exec|eval)[[:space:]]+|nice([[:space:]]+-[^[:space:]]+([[:space:]]+-?[0-9]+)?)*[[:space:]]+|xargs([[:space:]]+-[^[:space:]]+)*[[:space:]]+|systemctl([[:space:]]+-[^[:space:]]+)*[[:space:]]+)*[^[:alnum:][:space:]]?(/[^[:space:]]*/)?(shutdown|reboot|halt|poweroff)([^[:alnum:]_.-]|$)'
   'init[[:space:]]+0'
   'chmod[[:space:]]+-R[[:space:]]+777[[:space:]]+/'
   'chown[[:space:]]+-R[[:space:]]+root'
