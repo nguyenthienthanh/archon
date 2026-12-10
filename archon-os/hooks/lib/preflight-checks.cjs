@@ -265,12 +265,17 @@ function checkCommandAllowlist(cmd) {
 
 const SYSTEM_FILES = new Set(['/etc/passwd', '/etc/shadow', '/etc/sudoers']);
 const SYSTEM_DIRS = ['/etc/sudoers.d/', '/root/', '/proc/', '/sys/', '/dev/'];
-// Credential stores and persistence points under $HOME (a file, or a directory
-// and everything below it). All of $HOME is otherwise a safe area, so this list
-// is what stands between a `../../../` write and the user's shell profile or
-// Claude settings. Keep identical to HOME_PROTECTED in check-path-safety.sh.
+// Paths under $HOME (a file, or a directory and everything below it). All of
+// $HOME is otherwise a safe area, so these lists are what stand between a
+// `../../../` and the user's credentials, shell profile or Claude settings.
+// Keep both identical to the arrays of the same name in check-path-safety.sh.
 // A project's own .claude/ is not under $HOME/.claude unless the project IS
 // $HOME, in which case it is protected too (fail closed).
+//
+// HOME_PROTECTED — refused for writes (Edit/Write): credential stores AND
+// persistence points (shell profiles, ~/.claude settings and hooks, launch
+// agents). Writing ~/.claude/settings.json is refused on purpose: it registers
+// hooks that run on every tool call.
 const HOME_PROTECTED = [
   '.ssh',
   '.aws',
@@ -296,7 +301,25 @@ const HOME_PROTECTED = [
   '.profile',
 ];
 
-function checkPathSafety(target, { cwd = process.cwd(), home = process.env.HOME } = {}) {
+// HOME_READ_PROTECTED — refused for reads too: credential stores only. Shell
+// profiles and ~/.claude/* stay readable (the owner reads them routinely).
+const HOME_READ_PROTECTED = [
+  '.ssh',
+  '.aws',
+  '.gnupg',
+  '.config/gcloud',
+  '.secrets',
+  '.netrc',
+  '.npmrc',
+  '.git-credentials',
+  '.pypirc',
+  '.config/gh',
+  '.kube',
+  '.docker',
+];
+
+/** @param {{access?: 'read'|'write'}} opts  access defaults to write (stricter). */
+function checkPathSafety(target, { cwd = process.cwd(), home = process.env.HOME, access = 'write' } = {}) {
   if (!target) return PASS;
   // `~` and `~/…` mean $HOME, as the shell would read them.
   const spelled = (target === '~' || target.startsWith('~/')) && home ? `${home}${target.slice(1)}` : target;
@@ -318,7 +341,7 @@ function checkPathSafety(target, { cwd = process.cwd(), home = process.env.HOME 
   const homeC = realpathLoose(home || '/dev/null');
 
   if (homeC && homeC !== '/dev/null') {
-    for (const dir of HOME_PROTECTED) {
+    for (const dir of access === 'read' ? HOME_READ_PROTECTED : HOME_PROTECTED) {
       const store = `${homeC}/${dir}`;
       if (abs === store || abs.startsWith(`${store}/`)) {
         return verdict(2, `preflight:path-safety FAIL: credential/persistence path ${target} (resolves to ${abs})`);
@@ -458,9 +481,9 @@ function runTier1(tool, toolInput, opts) {
     // in quotes, so `rm -rf /` never sat on a segment boundary and slipped past.
     results.push(checkCommandAllowlist(field(toolInput, 'command')));
   } else if (tool === 'Read') {
-    results.push(checkPathSafety(field(toolInput, 'file_path', 'path'), opts));
+    results.push(checkPathSafety(field(toolInput, 'file_path', 'path'), { ...opts, access: 'read' }));
   } else if (tool === 'Edit' || tool === 'Write') {
-    results.push(checkPathSafety(field(toolInput, 'file_path', 'path'), opts));
+    results.push(checkPathSafety(field(toolInput, 'file_path', 'path'), { ...opts, access: 'write' }));
     results.push(checkSecretPatterns(field(toolInput, 'content', 'new_string')));
     results.push(validateFrontmatter(field(toolInput, 'file_path'), opts));
   }
@@ -476,6 +499,7 @@ module.exports = {
   CMD_HARD_BLOCK,
   CMD_WARN_PATTERNS,
   HOME_PROTECTED,
+  HOME_READ_PROTECTED,
   SECRET_HARD_PATTERNS,
   SECRET_WARN_PATTERNS,
 };

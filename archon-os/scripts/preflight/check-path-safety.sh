@@ -109,9 +109,14 @@ TMP1="$(canonicalize /tmp)"; TMP2="$(canonicalize /var/tmp)"; HOME_C="$(canonica
 # path check reliably approved. Canonical form leaves no spelling to hide in.
 #
 # Each entry is a file, or a directory and everything below it, relative to
-# $HOME. All of $HOME is otherwise a safe area, so this list is what stands
-# between a `../../../` write and the shell profile or Claude settings.
-# Keep identical to HOME_PROTECTED in hooks/lib/preflight-checks.cjs.
+# $HOME. All of $HOME is otherwise a safe area, so these lists are what stand
+# between a `../../../` and the credentials, shell profile or Claude settings.
+# Keep both identical to the arrays of the same name in
+# hooks/lib/preflight-checks.cjs.
+#
+# HOME_PROTECTED — refused for writes: credential stores AND persistence points
+# (shell profiles, ~/.claude settings and hooks, launch agents). Writing
+# ~/.claude/settings.json is refused on purpose: it registers hooks.
 HOME_PROTECTED=(
   '.ssh'
   '.aws'
@@ -136,8 +141,31 @@ HOME_PROTECTED=(
   '.bash_profile'
   '.profile'
 )
+# HOME_READ_PROTECTED — refused for reads too: credential stores only. Shell
+# profiles and ~/.claude/* stay readable.
+HOME_READ_PROTECTED=(
+  '.ssh'
+  '.aws'
+  '.gnupg'
+  '.config/gcloud'
+  '.secrets'
+  '.netrc'
+  '.npmrc'
+  '.git-credentials'
+  '.pypirc'
+  '.config/gh'
+  '.kube'
+  '.docker'
+)
+# PREFLIGHT_ACCESS=read (set by run-all.sh for Read) selects the read list;
+# anything else — including unset — is a write, the stricter list.
+if [ "${PREFLIGHT_ACCESS:-write}" = "read" ]; then
+  _protected=("${HOME_READ_PROTECTED[@]}")
+else
+  _protected=("${HOME_PROTECTED[@]}")
+fi
 if [ -n "$HOME_C" ] && [ "$HOME_C" != "/dev/null" ]; then
-  for _rel in "${HOME_PROTECTED[@]}"; do
+  for _rel in "${_protected[@]}"; do
     case "$ABS" in
       "$HOME_C/$_rel"|"$HOME_C/$_rel"/*)
         echo "preflight:path-safety FAIL: credential/persistence path $TARGET (resolves to $ABS)" >&2

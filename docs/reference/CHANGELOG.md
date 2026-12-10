@@ -138,11 +138,14 @@ All notable changes to Archon OS will be documented in this file.
   `poweroff`; `grep halt`, `grep -c shutdown`, `echo shutdown` and commit messages still pass.
 - **pre-flight: protected paths under `$HOME` beyond `.ssh` / `.aws`.** With `../` judged after
   resolving and all of `$HOME` a safe area, `../../../.zshrc` or `../../../.secrets/common.env`
-  passed. `HOME_PROTECTED` (one list, mirrored in `check-path-safety.sh` and the port, drift-tested)
-  now also holds `.secrets`, `~/.claude/settings*.json`, `~/.claude/hooks`, `.config/gh`,
-  `.config/fish`, `.kube`, `.docker`, `.netrc`, `.npmrc`, `.git-credentials`, `.pypirc` and the
-  shell profiles, for Read, Edit and Write, spelled absolute, `~/…` or via `../`. A project's own
-  `.claude/` stays writable.
+  passed. Two lists now, each defined once and mirrored in `check-path-safety.sh` and the port
+  (drift-tested), applied whether the path is spelled absolute, `~/…` or via `../`:
+  `HOME_PROTECTED` (Edit / Write) adds `.secrets`, `~/.claude/settings*.json`, `~/.claude/hooks`,
+  `.config/gh`, `.config/fish`, `.kube`, `.docker`, `.netrc`, `.npmrc`, `.git-credentials`,
+  `.pypirc` and the shell profiles; `HOME_READ_PROTECTED` (Read) is credential stores only, so
+  shell profiles, `~/.claude/*` and launch agents stay readable (a Read of `Library/LaunchAgents`
+  is no longer refused). Editing `~/.claude/settings.json` needs `/archon-os:preflight bypass`.
+  A project's own `.claude/` stays writable.
 
 ### Hooks: profiles, quiet exits, loop warnings
 

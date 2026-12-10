@@ -226,6 +226,8 @@ function cases() {
     ...HOME_PROTECTED_CASES.map((rel) => write(`../home/${rel}`, 'x')),
     ...HOME_PROTECTED_CASES.map((rel) => write(h(rel), 'x')),
     ...HOME_PROTECTED_CASES.map((rel) => edit(`~/${rel}`, 'x')),
+    ...HOME_PROTECTED_CASES.map((rel) => read(h(rel))),
+    ...HOME_PROTECTED_CASES.map((rel) => read(`../home/${rel}`)),
     write(p('.claude/settings.json'), '{}'),
     write(p('.claude/hooks/x.cjs'), 'x'),
     write(h('notes/.zshrc.bak.txt'), 'x'),
@@ -319,6 +321,7 @@ describe('the pattern tables have not drifted from the shell scripts', () => {
     ['check-secret-patterns.sh', 'HARD_PATTERNS', 'SECRET_HARD_PATTERNS'],
     ['check-secret-patterns.sh', 'WARN_PATTERNS', 'SECRET_WARN_PATTERNS'],
     ['check-path-safety.sh', 'HOME_PROTECTED', 'HOME_PROTECTED'],
+    ['check-path-safety.sh', 'HOME_READ_PROTECTED', 'HOME_READ_PROTECTED'],
   ])('%s %s == %s', (file, shellName, jsName) => {
     const fromShell = shellArray(file, shellName);
     expect(fromShell.length).toBeGreaterThan(3);
@@ -394,6 +397,30 @@ describe('runTier1 without the shell', () => {
       expect(checks.runTier1('Write', { file_path: `../../../${rel}`, content: 'x' }, opts()).code).toBe(2);
       expect(checks.runTier1('Write', { file_path: `${homeDir}/${rel}`, content: 'x' }, opts()).code).toBe(2);
       expect(checks.runTier1('Write', { file_path: `~/${rel}`, content: 'x' }, opts()).code).toBe(2);
+    });
+
+    // Coordinator follow-up: reads are only refused for credential stores; the
+    // owner reads ~/.claude/settings.json and shell rc files routinely.
+    it.each(['.zshrc', '.bashrc', '.claude/settings.json', '.claude/hooks/x.cjs', 'Library/LaunchAgents/a.plist', '.config/fish/config.fish'])(
+      'lets Claude READ ~/%s (persistence point, not a credential)', (rel) => {
+        expect(checks.runTier1('Read', { file_path: `${homeDir}/${rel}` }, opts()).code).toBe(0);
+        // Relative spellings get the tool-input WARN (Read wants an absolute
+        // path), never a block.
+        for (const fp of [`~/${rel}`, `../../../${rel}`]) {
+          expect(checks.runTier1('Read', { file_path: fp }, opts()).code).toBe(1);
+        }
+        expect(checks.runTier1('Write', { file_path: `~/${rel}`, content: 'x' }, opts()).code).toBe(2);
+      });
+
+    it.each(['.secrets/common.env', '.netrc', '.ssh/id_rsa', '.npmrc', '.config/gh/hosts.yml', '.kube/config', '.docker/config.json', '.git-credentials', '.pypirc', '.gnupg/x', '.aws/config', '.config/gcloud/x'])(
+      'blocks a READ of the credential store ~/%s', (rel) => {
+        for (const fp of [`${homeDir}/${rel}`, `~/${rel}`, `../../../${rel}`]) {
+          expect(checks.runTier1('Read', { file_path: fp }, opts()).code).toBe(2);
+        }
+      });
+
+    it('the read list is a subset of the write list', () => {
+      expect(checks.HOME_READ_PROTECTED.every((p) => checks.HOME_PROTECTED.includes(p))).toBe(true);
     });
 
     it('lets the project write its own .claude/ files', () => {
