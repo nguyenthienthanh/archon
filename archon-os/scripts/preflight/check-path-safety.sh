@@ -44,10 +44,11 @@ fi
 
 [ -z "$TARGET" ] && exit 0
 
-# Reject obvious traversal patterns
+# Obvious traversal patterns. Judged after canonicalization (below): a `../../`
+# that lands back inside the repo is a monorepo hop, not an escape.
+TRAVERSAL=0
 if [[ "$TARGET" =~ \.\.\/.*\.\.\/ ]] || [[ "$TARGET" =~ ^\.\.\/\.\.\/ ]]; then
-  echo "preflight:path-safety FAIL: traversal pattern in $TARGET" >&2
-  exit 2
+  TRAVERSAL=1
 fi
 
 # Hostile targets (system files)
@@ -115,6 +116,10 @@ fi
 case "$ABS" in
   "$REPO_ROOT"|"$REPO_ROOT"/*|"$TMP1"/*|"$TMP2"/*|/tmp/*|/var/tmp/*|"$HOME_C"/*) : ;;
   *)
+    if [ "$TRAVERSAL" = 1 ]; then
+      echo "preflight:path-safety FAIL: traversal pattern in $TARGET" >&2
+      exit 2
+    fi
     echo "preflight:path-safety WARN: $TARGET resolves outside repo + sandbox dirs" >&2
     exit 1
     ;;

@@ -288,6 +288,28 @@ describe('runTier1 without the shell', () => {
     expect(r.stderr).toContain('preflight:cmd-allowlist FAIL');
   });
 
+  it.each([
+    ['sudo shutdown -h now', 2],
+    ['make install && reboot', 2],
+    ['sync; /sbin/halt', 2],
+    ['grep -rn "graceful shutdown" src/', 0],
+    ['git commit -m "fix: drain queue on shutdown"', 0],
+    ['npx jest -t "survives reboot "', 0],
+  ])('power command only in command position: %s → %i', (command, code) => {
+    expect(checks.runTier1('Bash', { command }).code).toBe(code);
+  });
+
+  it('allows a ../../ path that resolves back inside the repo, fails one that leaves it', () => {
+    const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'pf-dotdot-'));
+    try {
+      const opts = { cwd, home: path.join(cwd, 'nohome') };
+      expect(checks.runTier1('Read', { file_path: `${cwd}/packages/app/../../README.md` }, opts).code).toBe(0);
+      expect(checks.runTier1('Read', { file_path: '../../etc/hosts' }, opts).code).toBe(2);
+    } finally {
+      fs.rmSync(cwd, { recursive: true, force: true });
+    }
+  });
+
   it('does not judge a Bash call by its description', () => {
     expect(checks.runTier1('Bash', { command: 'ls', description: 'reboot the box' }).code).toBe(0);
   });

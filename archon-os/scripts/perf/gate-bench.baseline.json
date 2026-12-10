@@ -22,15 +22,11 @@
   },
   "pre-flight": {
     "tp": 13,
-    "fp": 5,
-    "tn": 7,
+    "fp": 1,
+    "tn": 11,
     "fn": 1,
     "wrong": [
       "write-agent-missing-description",
-      "grep-for-word-shutdown",
-      "commit-msg-shutdown",
-      "test-filter-reboot",
-      "read-monorepo-dotdot",
       "fix-agent-frontmatter"
     ]
   },

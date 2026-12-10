@@ -157,9 +157,9 @@ HARD_BLOCK=(
   'mkfs\.[a-z0-9]+'                                # mkfs.* (filesystem create)
   'dd[[:space:]]+if=/dev/(zero|random|urandom)[[:space:]]+of='
   ':\(\)\{[[:space:]]*:\|:&[[:space:]]*\};:'      # fork bomb
-  'shutdown'
-  'reboot([[:space:]]|$)'
-  'halt([[:space:]]|$)'
+  '(^|[;&|(]|sudo|exec|nohup)[[:space:]]*(/[^[:space:]]*/)?shutdown([[:space:]]|$)'  # command position only:
+  '(^|[;&|(]|sudo|exec|nohup)[[:space:]]*(/[^[:space:]]*/)?reboot([[:space:]]|$)'    # `grep shutdown`, a commit
+  '(^|[;&|(]|sudo|exec|nohup)[[:space:]]*(/[^[:space:]]*/)?halt([[:space:]]|$)'      # message, `asphalt` all pass
   'init[[:space:]]+0'
   'chmod[[:space:]]+-R[[:space:]]+777[[:space:]]+/'
   'chown[[:space:]]+-R[[:space:]]+root'
