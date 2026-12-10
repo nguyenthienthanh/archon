@@ -1,5 +1,5 @@
 ---
-description: Hierarchical planning — bootstrap a plan tree or run one plan verb (expand, next, status, replan, promote, archive, undo, freeze, thaw, conflicts).
+description: Hierarchical planning — bootstrap a plan tree or run one plan verb (expand, next, parallel, status, replan, promote, archive, undo, freeze, thaw, conflicts).
 argument-hint: "[verb] [target] [flags]"
 ---
 
@@ -13,15 +13,19 @@ One command for the whole plan vocabulary. Writes only under `.claude/plans/`.
 | `<verb> [target] [flags]` | Run that verb's backing script |
 | free text, no verb | Keyword-classify to one verb; ask when two match; never guess |
 
-Verbs: `bootstrap` · `expand <id>` · `next` · `status` · `replan <id>` · `promote "<note>"` · `archive <id>` · `undo [<id>]` · `freeze <id>` · `thaw <id>` · `conflicts <list|show|resolve|history|check>`.
+Verbs: `bootstrap` · `expand <id>` · `next` · `parallel [--max N] [--dry-run] | --collect` · `status` · `replan <id>` · `promote "<note>"` · `archive <id>` · `undo [<id>]` · `freeze <id>` · `thaw <id>` · `conflicts <list|show|resolve|history|check>`.
 
 ```
 /archon-os:plan next
+/archon-os:plan parallel --dry-run     # which ready tasks can run side by side, and why the rest can't
+/archon-os:plan parallel --collect     # merge finished worktree branches back
 /archon-os:plan expand FEAT-A          # or a title substring: expand auth
 /archon-os:plan freeze --active "blocked on db"
 /archon-os:plan conflicts list --open
 ```
 
 **Do this:** load the `plan-orchestrator` skill (Skill tool, or Read `${CLAUDE_PLUGIN_ROOT}/skills/plan-orchestrator/SKILL.md`) and follow its routing pipeline. It owns the verb table, intent keywords, node resolution, bootstrap protocol, force prefixes (`must do:` / `just do:` / `exactly:`) and `ARCHON_PLAN_ROUTING_DISABLED`. Show each script's stdout verbatim; on a non-zero exit show stderr too and stop — never fall through silently.
+
+`parallel` runs independent tasks in git worktrees: the script picks the batch and writes one handoff per task, then the main session spawns one Agent per handoff in a single message, with that worktree as its working directory (protocol: the skill's **Parallel batches** section).
 
 While a plan is active the bare words `next`, `status`, `expand <id>`, `freeze <id>`… route here without the slash (`hooks/bare-word-router.cjs`). The `/archon-os:plan-<verb>` commands are aliases with per-verb detail.

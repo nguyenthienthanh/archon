@@ -10,6 +10,10 @@
 #   --siblings <id1,id2,...> — pending-confirm sibling node IDs to check against
 #   --task-artifacts <a,b,c> — bypass file lookup; comma-separated paths
 #   --siblings-artifacts ... — bypass; map of <id>=<a,b,c>; semi-separated
+#   --list-artifacts <file>  — print the artifact paths a node file declares,
+#                              one per line, and exit 0. The only parser of the
+#                              `artifacts:` block — scripts/plans/parallel-batch.cjs
+#                              reads file sets through it instead of keeping a copy.
 #
 # Output (stdout, JSON):
 #   {"layer":"L1","overlap":true,"confidence":1.0,"files":["src/auth.py"],"with":["TASK-00120"]}
@@ -28,9 +32,11 @@ TASK_ID=""
 SIBLINGS=""
 TASK_ARTIFACTS=""
 SIBLINGS_ARTIFACTS=""
+LIST_FILE=""
 
 while [ $# -gt 0 ]; do
   case "$1" in
+    --list-artifacts)     LIST_FILE="$2"; shift 2 ;;
     --task)               TASK_ID="$2"; shift 2 ;;
     --siblings)           SIBLINGS="$2"; shift 2 ;;
     --task-artifacts)     TASK_ARTIFACTS="$2"; shift 2 ;;
@@ -50,6 +56,12 @@ get_artifacts() {
     file=$(find "$PLANS_DIR" -path "*/tasks/${node_id}.md" 2>/dev/null | head -1)
   fi
   [ -z "$file" ] && { echo ""; return; }
+  artifacts_of_file "$file"
+}
+
+# Helper: artifact paths declared in one node file's frontmatter
+artifacts_of_file() {
+  local file="$1"
   awk '/^---$/{c++; next} c==1' "$file" \
     | awk '
         /^artifacts:[[:space:]]*$/ { flag=1; next }
@@ -59,6 +71,12 @@ get_artifacts() {
     | sed -E 's/.*path:[[:space:]]*([^[:space:]]+).*/\1/' \
     | sort -u
 }
+
+if [ -n "$LIST_FILE" ]; then
+  [ -f "$LIST_FILE" ] || { echo "no such node file: $LIST_FILE" >&2; exit 2; }
+  artifacts_of_file "$LIST_FILE"
+  exit 0
+fi
 
 # Resolve task artifacts
 if [ -z "$TASK_ARTIFACTS" ] && [ -n "$TASK_ID" ]; then

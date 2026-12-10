@@ -122,7 +122,7 @@ commands[14]{cmd,purpose}:
   /archon,"System status, agent roster, prompt metrics, learning loop (/af alias supported)"
   /help,"Interactive plugin documentation and routing guide"
   /archon-os:research,"Plan-only research: clarify until clear → scouts → plan → independent verify → artifact. Writes no code (hook-enforced)"
-  /archon-os:plan,"Hierarchical planning engine: plan/expand/next/replan/promote/archive/status/undo"
+  /archon-os:plan,"Hierarchical planning engine: plan/expand/next/parallel/replan/promote/archive/status/undo"
   /archon-os:heal,"Self-healing diagnostic: propose safe patches for F2/F3 failures"
   /archon-os:mcp,"MCP rate limit monitoring, per-agent access control, sanitized audit"
   /archon-os:dashboard,"Terminal dashboard for active runs, plans, and metrics"
