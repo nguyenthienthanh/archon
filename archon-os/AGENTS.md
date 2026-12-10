@@ -1,7 +1,7 @@
 # Archon OS — Planning-First AI Engineering Operating System
 
 **System:** Archon OS v4.0.0-alpha.7 | **Format:** [TOON](https://github.com/toon-format/toon)
-**Philosophy:** Claude is the **Kernel** — orchestrates, verifies, and schedules. 15 specialized agent processes, 5-phase TDD scheduler, TOON-compressed state, multi-session memory, and deterministic safety gates.
+**Philosophy:** Claude is the **Kernel** — orchestrates, verifies, and schedules. 16 specialized agent processes, 5-phase TDD scheduler, TOON-compressed state, multi-session memory, and deterministic safety gates.
 
 ---
 
@@ -10,7 +10,7 @@
 ```toon
 os_map[5]{concept,implementation}:
   Kernel,Claude + orchestrator rules
-  Processes,15 agents (PID + state + token budget in agents/)
+  Processes,16 agents (PID + state + token budget in agents/)
   RAM,Context window (segments KERNEL / INDEX / STACK / HEAP — budgets in docs/os-architecture.md)
   Scheduler,5-phase TDD workflow (RED → GREEN → REFACTOR)
   Drivers,6 MCP servers (context7, playwright, vitest, firebase, figma, slack)
@@ -90,7 +90,7 @@ A fourth layer requires a recorded context reason — an org chart is not one.
 verifier**, because an agent asked to grade its own output agrees with itself.
 
 ```toon
-agents[15]{pid,name,domain,tools}:
+agents[16]{pid,name,domain,tools}:
   01,lead,Workflow coordination & loop watchdog,Read Grep Glob Edit Write Bash Skill
   02,architect,System design + DB + backend architecture,Read Grep Glob Edit Write Bash Skill
   03,frontend,React / Vue / Angular / Next.js / Tailwind,Read Grep Glob Edit Write Bash Skill
@@ -106,6 +106,7 @@ agents[15]{pid,name,domain,tools}:
   13,replanner,F2-F4 failure mutation proposals,Read Glob Grep Edit Write Skill
   14,epic-summarizer,T2 done → permanent memory distillation,Read Write Glob Grep Bash Skill
   15,conflict-arbiter,L1-L4 parallel task conflict adjudication,Read Glob Grep Edit Write Skill
+  16,build-error-resolver,Failing build / type check → green with the smallest diff (no architecture changes),Read Grep Glob Edit Bash Skill
 ```
 
 ---
@@ -159,7 +160,7 @@ core_paths[13]{topic,path}:
 
 ```toon
 resources[8]{name,location}:
-  Agents (15),agents/
+  Agents (16),agents/
   Commands (26),commands/
   Rules (69),rules/{core|agent|workflow}/
   Skills (45),skills/
