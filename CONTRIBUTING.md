@@ -278,7 +278,7 @@ mcp:status
 
 ### Integration Testing
 
-Archon OS uses bundled MCP servers for integrations (JIRA, Figma, Confluence, Slack).
+Archon OS uses bundled MCP servers for integrations (JIRA, Figma, Confluence).
 
 **Testing MCP Integrations:**
 

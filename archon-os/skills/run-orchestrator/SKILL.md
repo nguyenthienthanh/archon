@@ -27,7 +27,7 @@ Paths are relative to this skill's folder. Do not read a flow file you are not r
 
 1. **Size picks the flow before the run starts.** Docs-only and config-only changes are quick or standard; they never enter the 5 phases.
 2. **Inside a flow, no phase is skipped by inference.** A plan anchor, existing acceptance criteria, "it is simple" or "the design is already written" are not reasons. Phase 2 (Test RED) is mandatory for every behaviour change: acceptance criteria are intent, failing tests are the executable contract. If you are implementing without a failing test, stop and write it.
-3. **Only the user skips a phase**, explicitly ("no tests", "prototype only", "skip review"). Announce it, record `skipped_phases: [{phase, reason}]` in run state, and honour `include phase N` to undo. Parts with nothing to do (UI breakdown without UI, Share without Slack) are announced as skipped — `rules/workflow/workflow-navigation.md`.
+3. **Only the user skips a phase**, explicitly ("no tests", "prototype only", "skip review"). Announce it, record `skipped_phases: [{phase, reason}]` in run state, and honour `include phase N` to undo. Parts with nothing to do (UI breakdown without UI) are announced as skipped — `rules/workflow/workflow-navigation.md`.
 4. **One `/run` = one task's full cycle.** A feature with 5 tasks is 5 runs (`/archon-os:plan next`, then `/run`).
 
 ## Step 0 — Escalation check (project scope)

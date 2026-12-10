@@ -1,6 +1,6 @@
 # Archon OS — Planning-First AI Engineering Operating System
 
-**System:** Archon OS v4.0.0-alpha.7 | **Format:** [TOON](https://github.com/toon-format/toon)
+**System:** Archon OS v4.0.0-alpha.8 | **Format:** [TOON](https://github.com/toon-format/toon)
 **Philosophy:** Claude is the **Kernel** — orchestrates, verifies, and schedules. 16 specialized agent processes, 5-phase TDD scheduler, TOON-compressed state, multi-session memory, and deterministic safety gates.
 
 ---
@@ -13,7 +13,7 @@ os_map[5]{concept,implementation}:
   Processes,16 agents (PID + state + token budget in agents/)
   RAM,Context window (segments KERNEL / INDEX / STACK / HEAP — budgets in docs/os-architecture.md)
   Scheduler,5-phase TDD workflow (RED → GREEN → REFACTOR)
-  Drivers,6 MCP servers (context7, playwright, vitest, firebase, figma, slack)
+  Drivers,5 MCP servers (context7, playwright, vitest, firebase, figma)
 ```
 
 ```toon
@@ -165,11 +165,11 @@ resources[8]{name,location}:
   Rules (69),rules/{core|agent|workflow}/
   Skills (45),skills/
   Hooks (49),hooks/
-  MCP (6),.mcp.json
+  MCP (5),.mcp.json
   AI References,docs/
   Human Docs,docs/README.md
 ```
 
 ---
 
-**Version:** 4.0.0-alpha.7 | **Single Source of Truth:** `archon-os/AGENTS.md`
+**Version:** 4.0.0-alpha.8 | **Single Source of Truth:** `archon-os/AGENTS.md`

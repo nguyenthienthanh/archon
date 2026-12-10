@@ -73,7 +73,7 @@ Re-scans and updates all 7 context files while preserving manual customizations 
 
 **Trigger:** `/project reload-env` -- load/reload `.envrc` variables.
 
-Searches for `.envrc` in project root then `.claude/.envrc`. Parses all `export VAR=value` statements (supports double-quoted, single-quoted, and unquoted values). Reports status of integration credentials (JIRA, Figma, Slack, Confluence), learning system (Supabase), and workflow settings (coverage, TDD, token warning). Variables persist for current session only. Never logs actual key values.
+Searches for `.envrc` in project root then `.claude/.envrc`. Parses all `export VAR=value` statements (supports double-quoted, single-quoted, and unquoted values). Reports status of integration credentials (JIRA, Figma, Confluence), learning system (Supabase), and workflow settings (coverage, TDD, token warning). Variables persist for current session only. Never logs actual key values.
 
 ---
 

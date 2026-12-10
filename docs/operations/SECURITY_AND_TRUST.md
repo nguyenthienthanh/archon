@@ -100,12 +100,11 @@ When you install Archon OS, it can access:
 - Read/write files in your project
 - Execute bash scripts (in `scripts/`)
 - Read environment variables from `.envrc`
-- Make API calls to configured services (JIRA, Figma, Slack, Confluence)
+- Make API calls to configured services (JIRA, Figma, Confluence)
 
 ### ⚠️ Sensitive Data Archon OS Handles
 - **JIRA API tokens** - stored in `.envrc`
 - **Figma access tokens** - stored in `.envrc`
-- **Slack bot tokens** - stored in `.envrc`
 - **Confluence credentials** - stored in `.envrc`
 
 ### 🛡️ How Official Archon OS Protects You

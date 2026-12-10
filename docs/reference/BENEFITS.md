@@ -420,9 +420,9 @@ audience: contributor
 
 ## Part 8 — Integrations
 
-### 8.1. 6 Bundled MCP Servers
+### 8.1. 5 Bundled MCP Servers
 
-**What:** `context7` (library docs), `playwright` (browser), `vitest` (tests), `firebase`, `figma`, `slack`. Auto-invoked by context.
+**What:** `context7` (library docs), `playwright` (browser), `vitest` (tests), `firebase`, `figma`. Auto-invoked by context.
 
 **How applied:** `.mcp.json` at plugin root. Claude Code loads servers automatically.
 

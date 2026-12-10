@@ -32,7 +32,6 @@ Bundled MCP servers auto-invoke based on context:
 | **figma** | Figma URLs |
 | **playwright** | E2E test requests |
 | **vitest** | Unit test requests |
-| **slack** | Phase 5 notifications |
 
 **Setup:** Copy `.envrc.template` and set tokens.
 

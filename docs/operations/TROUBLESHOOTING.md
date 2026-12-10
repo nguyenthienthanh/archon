@@ -1,5 +1,5 @@
 ---
-last_aligned_with: v4.0.0-alpha.7
+last_aligned_with: v4.0.0-alpha.8
 status: current
 audience: active-user
 ---
@@ -123,7 +123,6 @@ mcp:status
 ```
 - **firebase:** Run `firebase login` first
 - **figma:** Set `FIGMA_API_TOKEN` in `.envrc`
-- **slack:** Set `SLACK_BOT_TOKEN` in `.envrc`
 - **context7, playwright, vitest:** Work without config
 
 ---

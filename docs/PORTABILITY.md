@@ -23,7 +23,7 @@ Archon OS is designed as an **instruction layer**, not a Claude Code addon. The 
 | Agent definitions (9) | YAML + markdown | **90% universal** | Tool-allowlist concept maps cleanly across tools |
 | Commands (6) | Markdown playbooks | **80% universal** | Slash-command UX varies per tool |
 | Hooks (28) | `.cjs` scripts on Claude Code events | **20% — adapters needed** | Event names and IPC conventions are tool-specific |
-| MCP servers (6) | Model Context Protocol | **100% universal** | MCP is an open cross-tool standard |
+| MCP servers (5) | Model Context Protocol | **100% universal** | MCP is an open cross-tool standard |
 
 **Weighted average across layers: ~87% portable** (weighted by file count).
 

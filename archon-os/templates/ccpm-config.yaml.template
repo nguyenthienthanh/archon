@@ -42,11 +42,7 @@ integrations:
   # Confluence integration
   confluence:
     enabled: false
-  
-  # Slack integration
-  slack:
-    enabled: false
-  
+
   # Figma integration
   figma:
     enabled: false

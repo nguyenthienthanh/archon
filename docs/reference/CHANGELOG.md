@@ -1,5 +1,5 @@
 ---
-last_aligned_with: v4.0.0-alpha.7
+last_aligned_with: v4.0.0-alpha.8
 status: reference
 audience: contributor
 ---
@@ -12,7 +12,11 @@ All notable changes to Archon OS will be documented in this file.
 
 ## [Unreleased]
 
-### Dead code and stale claims (wave: deadcode)
+## [4.0.0-alpha.8] - 2026-12-10 (Hook profiles, instincts, rubric, gate bench, Slack MCP removed)
+
+### Removed — bundled Slack MCP server
+
+- **Slack is no longer a bundled MCP server** (6 → 5). `@modelcontextprotocol/server-slack` is deprecated with no trusted replacement, so it is gone from `.mcp.json`, the `plugin.json` rate limits, the `devops` allowlist, `.envrc.template` (`SLACK_*`), the ccpm/project config templates, `archon setup slack`, `save-mcp-response.sh` types and the Phase 5 "notify Slack" step, along with every doc, rule and command that presented it as shipped. Slack token secret-detection patterns stay. To keep using Slack, add your own server to your project's `.mcp.json`.
 
 - **Destructive SQL to a database MCP server is now refused.** `db-access-policy.md` said it was
   blocked; nothing blocked it. `mcp-call-gate` now exits 2 on `DROP`, `TRUNCATE`,
@@ -83,7 +87,8 @@ All notable changes to Archon OS will be documented in this file.
 - **Session start loads the relevant instincts** — capped in count and characters, ranked by confidence plus project, stack and branch-name relevance (deterministic, ported from ECC `instinct-relevance.js`).
 - **No "project" lessons from outside a project.** `findProjectRoot` stops at the first folder with a `.claude/`, and `~/.claude` always exists, so a session in `~/Downloads/x` resolved to `$HOME` and wrote its lessons and `.state.json` into the global store, skipping promotion. Such a session now neither learns nor loads project instincts. `.state.json` / `.sightings.json` are merged onto the file as it is at write time (two sessions ending together keep each other's cursor and votes), and the transcript is read from the saved cursor in 1 MB chunks instead of whole.
 - **`/archon learn instincts`** lists, shows, edits, forgets and previews instincts (`scripts/learn/instincts.cjs`).
-- **One-time migration**: the first SessionEnd in a project imports `.claude/cache/auto-learn-cache.json`, `.claude/cache/learned-patterns.md` and `.claude/learning/patterns.json` (idempotent; marked in `.claude/instincts/.state.json`). The old cache files are left on disk, unread.
+- **One-time migration**: the first SessionEnd in a project imports `.claude/cache/auto-learn-cache.json`, `.claude/cache/learned-patterns.md` and `.claude/learning/patterns.json` (idempotent; marked in `.claude/instincts/.state.json`).
+- **Retired caches are deleted after the import.** Once the migration succeeds, `.claude/cache/auto-learn-cache.json` and `.claude/cache/learned-patterns.md` are removed (those exact files, never a directory, missing is fine); a failed migration keeps them, and a project migrated by an earlier build loses them at its next SessionEnd. `.claude/learning/patterns.json` is kept: `session-metrics` still writes it through `lib/learning.cjs` and `learned-rules.md` is rendered from it.
 - **Removed**: `auto-learn.cjs`, `smart-learn.cjs`, `workflow-edit-learn.cjs`, `feedback-capture.cjs` (hooks 52 → 49). Dropped on purpose: smart-learn's "patterns" were inferred from the model's own successful writes and commands, not from the user (migrated at the lowest confidence, never loaded unless confirmed); feedback-capture never fired (it keyed on a `source: "assistant"` payload field Claude Code does not send); approvals and the Supabase copy of auto-learn feedback are no longer recorded. Workflow events and session metrics still go through `lib/learning.cjs` as before.
 
 ### Sprint Contract as a rubric file

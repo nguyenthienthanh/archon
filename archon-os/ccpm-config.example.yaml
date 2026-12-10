@@ -30,15 +30,6 @@ integrations:
     # space_key: "DOCS"
     # Authentication via environment variables:
     # CONFLUENCE_EMAIL and CONFLUENCE_API_TOKEN
-  
-  slack:
-    enabled: false
-    # Authentication via environment variable:
-    # SLACK_WEBHOOK_URL
-    # channels:
-    #   dev: "dev-notifications"
-    #   qa: "qa-reports"
-    #   design: "design-reviews"
 
 workflow:
   # Default test coverage threshold (percentage)
@@ -55,9 +46,6 @@ workflow:
   
   # Create Confluence pages automatically
   create_confluence_pages: false
-  
-  # Send Slack notifications
-  send_slack_notifications: false
 
 quality:
   # Maximum ESLint warnings allowed (0 = no warnings)

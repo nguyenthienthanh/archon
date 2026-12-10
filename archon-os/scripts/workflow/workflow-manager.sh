@@ -335,7 +335,7 @@ EXAMPLES:
 LOCATION:
     Runs:         .claude/logs/runs/   (v3.6+, legacy: .claude/logs/workflows/)
     Deliverables: .claude/logs/runs/{id}/deliverables/
-    MCP Logs:     .claude/logs/{jira|figma|confluence|slack}/
+    MCP Logs:     .claude/logs/{jira|figma|confluence}/
     Active:       .claude/cache/active-workflow.txt
 EOF
 }

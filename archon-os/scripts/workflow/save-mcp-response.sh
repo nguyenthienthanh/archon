@@ -39,7 +39,7 @@ BLUE='\033[0;34m'
 NC='\033[0m'
 
 # Supported MCP types
-SUPPORTED_TYPES=("jira" "figma" "confluence" "slack" "context7")
+SUPPORTED_TYPES=("jira" "figma" "confluence" "context7")
 
 # Convert JIRA JSON to TOON format
 json_to_toon() {
@@ -310,7 +310,6 @@ MCP TYPES:
     jira        - JIRA tickets (PROJ-123)
     figma       - Figma designs (file-id)
     confluence  - Confluence pages (page-id)
-    slack       - Slack messages
     context7    - Library documentation
 
 EXAMPLES:

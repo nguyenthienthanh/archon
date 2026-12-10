@@ -341,6 +341,66 @@ describe('migrateLegacy', () => {
   it('does nothing without legacy data', () => {
     expect(inst.migrateLegacy(root, { projectId: 'p1', now: NOW })).toMatchObject({ migrated: 0 });
   });
+
+  describe('retired cache files', () => {
+    const cacheFile = () => path.join(root, '.claude/cache/auto-learn-cache.json');
+    const mdFile = () => path.join(root, '.claude/cache/learned-patterns.md');
+    const patternsFile = () => path.join(root, '.claude/learning/patterns.json');
+
+    it('deletes the two auto-learn cache files after a successful migration', () => {
+      seedLegacy();
+      inst.migrateLegacy(root, { projectId: 'p1', now: NOW });
+      expect(fs.existsSync(cacheFile())).toBe(false);
+      expect(fs.existsSync(mdFile())).toBe(false);
+    });
+
+    it('keeps .claude/learning/patterns.json: session-metrics still writes it', () => {
+      seedLegacy();
+      inst.migrateLegacy(root, { projectId: 'p1', now: NOW });
+      expect(fs.existsSync(patternsFile())).toBe(true);
+    });
+
+    it('keeps the files when the migration fails', () => {
+      seedLegacy();
+      // The store path is a file, so writing an instinct throws.
+      fs.writeFileSync(inst.projectDir(root), 'not a directory');
+      expect(() => inst.migrateLegacy(root, { projectId: 'p1', now: NOW })).toThrow();
+      expect(fs.existsSync(cacheFile())).toBe(true);
+      expect(fs.existsSync(mdFile())).toBe(true);
+    });
+
+    it('removes them for a project an earlier version already migrated', () => {
+      seedLegacy();
+      writeJson(path.join(inst.projectDir(root), '.state.json'), { migrated: 'v1' });
+      expect(inst.migrateLegacy(root, { projectId: 'p1', now: NOW })).toMatchObject({ skipped: true });
+      expect(fs.existsSync(cacheFile())).toBe(false);
+      expect(fs.existsSync(mdFile())).toBe(false);
+      expect(inst.readStore(inst.projectDir(root), 'project')).toEqual([]); // not re-imported
+    });
+
+    it('leaves directories and unrelated files in .claude/cache alone', () => {
+      seedLegacy();
+      const other = path.join(root, '.claude/cache/test-patterns.json');
+      fs.writeFileSync(other, '{}');
+      inst.migrateLegacy(root, { projectId: 'p1', now: NOW });
+      expect(fs.existsSync(other)).toBe(true);
+      expect(fs.statSync(path.join(root, '.claude/cache')).isDirectory()).toBe(true);
+    });
+
+    it('never removes a directory that carries a legacy file name', () => {
+      fs.mkdirSync(mdFile(), { recursive: true });
+      inst.migrateLegacy(root, { projectId: 'p1', now: NOW });
+      expect(fs.statSync(mdFile()).isDirectory()).toBe(true);
+    });
+
+    it('happens on SessionEnd for an already-migrated project', () => {
+      seedLegacy();
+      writeJson(path.join(inst.projectDir(root), '.state.json'), { migrated: 'v1' });
+      inst.analyzeSession({ root, home, projectId: 'p1', now: NOW });
+      expect(fs.existsSync(cacheFile())).toBe(false);
+      expect(fs.existsSync(mdFile())).toBe(false);
+    });
+  });
 });
 
 describe('sessionContext', () => {

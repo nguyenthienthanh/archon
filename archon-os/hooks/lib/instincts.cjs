@@ -400,6 +400,25 @@ function sessionContext(root, { home = os.homedir(), now = Date.now(), framework
 // One-time migration from the four retired learning hooks
 // ---------------------------------------------------------------------------
 
+// Written only by the retired auto-learn hook, so once imported nothing reads
+// or rewrites them. `.claude/learning/patterns.json` is imported too but is NOT
+// here: session-metrics (lib/learning.cjs recordPattern) still writes it and
+// learned-rules.md is rendered from it.
+const RETIRED_CACHE_FILES = [
+  ['.claude', 'cache', 'auto-learn-cache.json'],
+  ['.claude', 'cache', 'learned-patterns.md'],
+];
+
+/** Delete the retired cache files: those exact files only, never a directory; missing is fine. */
+function removeRetiredCaches(root) {
+  for (const parts of RETIRED_CACHE_FILES) {
+    const file = path.join(root, ...parts);
+    try {
+      if (!fs.lstatSync(file).isDirectory()) fs.unlinkSync(file);
+    } catch { /* missing or not removable: leave it */ }
+  }
+}
+
 function mtimeMs(file) {
   try {
     return fs.statSync(file).mtimeMs;
@@ -487,7 +506,11 @@ function migrateLegacy(root, { projectId: pid, now = Date.now(), force = false }
   const dir = projectDir(root);
   const stateFile = path.join(dir, STATE_FILE);
   const state = readJson(stateFile, {}) || {};
-  if (state.migrated === MIGRATION_MARK && !force) return { migrated: 0, skipped: true };
+  if (state.migrated === MIGRATION_MARK && !force) {
+    // Migrated by a version that left the caches on disk.
+    removeRetiredCaches(root);
+    return { migrated: 0, skipped: true };
+  }
 
   const found = legacyCandidates(root);
   for (const f of found) {
@@ -516,6 +539,8 @@ function migrateLegacy(root, { projectId: pid, now = Date.now(), force = false }
         });
   }
   updateJson(stateFile, (current) => ({ ...current, migrated: MIGRATION_MARK }));
+  // Only after every instinct and the mark are on disk: a throw above keeps them.
+  removeRetiredCaches(root);
   return { migrated: found.length, skipped: false };
 }
 

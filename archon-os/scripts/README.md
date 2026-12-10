@@ -203,8 +203,6 @@ export ARCHON_LEARNING_ENABLED="true"
 
 # Optional integrations (for optional MCP servers)
 export FIGMA_API_TOKEN="your-figma-token"
-export SLACK_BOT_TOKEN="xoxb-your-bot-token"
-export SLACK_TEAM_ID="T0123456789"
 ```
 
 ---

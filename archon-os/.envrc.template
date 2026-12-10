@@ -45,18 +45,6 @@ export CONFLUENCE_SPACE_KEY="{{CONFLUENCE_SPACE_KEY}}"  # Optional: default spac
 # .mcp.json maps FIGMA_API_TOKEN → FIGMA_API_KEY for the MCP package
 export FIGMA_API_TOKEN="{{FIGMA_API_TOKEN}}"
 
-# --------------------------------------------
-# Slack MCP (@modelcontextprotocol/server-slack)
-# --------------------------------------------
-# Get bot token: https://api.slack.com/apps → OAuth & Permissions
-export SLACK_BOT_TOKEN="{{SLACK_BOT_TOKEN}}"
-export SLACK_TEAM_ID="{{SLACK_TEAM_ID}}"
-export SLACK_CHANNEL_ID="{{SLACK_CHANNEL_ID}}"
-export SLACK_WEBHOOK_URL="{{SLACK_WEBHOOK_URL}}"
-export SLACK_MENTION_DEV="@developer-team"
-export SLACK_MENTION_QA="@qa-team"
-export SLACK_MENTION_PM="@pm-team"
-
 # ============================================
 # Archon OS Workflow Settings
 # ============================================

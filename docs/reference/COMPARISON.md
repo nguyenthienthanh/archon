@@ -1,5 +1,5 @@
 ---
-last_aligned_with: v4.0.0-alpha.7
+last_aligned_with: v4.0.0-alpha.8
 status: current
 audience: evaluator
 ---
@@ -18,7 +18,7 @@ Honest comparison with two popular plugins in the ecosystem (April 2026).
 | **TDD enforcement** | ✅ Mandatory RED→GREEN→REFACTOR | ❌ Per-agent | ✅ Phase-gated |
 | **Context management** | 3-tier (MicroCompact / AutoCompact / ManualCompact) | ❌ Base Claude Code | Partial |
 | **Approval gates** | 2 (P1 + P3) | ❌ | Multiple |
-| **MCP bundled** | 6 (context7, playwright, vitest, firebase, figma, slack) | Varies per plugin | 2–3 |
+| **MCP bundled** | 5 (context7, playwright, vitest, firebase, figma) | Varies per plugin | 2–3 |
 | **Best fit** | Teams shipping production features with TDD discipline | Extending with niche specialists | Structured workflows for research/writing |
 | **Weakness** | Steeper learning curve | Agent sprawl (184 is a lot) | Smaller ecosystem |
 

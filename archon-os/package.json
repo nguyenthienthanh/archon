@@ -1,6 +1,6 @@
 {
   "name": "archon-os",
-  "version": "4.0.0-alpha.7",
+  "version": "4.0.0-alpha.8",
   "description": "Archon OS \u2014 Planning-First AI Engineering Operating System for Claude Code. Hierarchical planning (T0-T4) that survives session reset, forensic reasoning traces, conflict detection, self-healing safety gates, and a 5-phase TDD workflow. 16 agents, 69 rules, 45 skills, 26 commands, 49 hooks.",
   "keywords": [
     "claude",

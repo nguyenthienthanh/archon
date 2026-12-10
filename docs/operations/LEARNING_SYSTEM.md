@@ -1,5 +1,5 @@
 ---
-last_aligned_with: v4.0.0-alpha.7
+last_aligned_with: v4.0.0-alpha.8
 status: current
 audience: active-user
 ---
@@ -57,7 +57,7 @@ An instinct is one small lesson — "Keep comments minimal", "Do not use emojis"
 
 Editing a file by hand works too. A lesson you edited is never overwritten by later sightings.
 
-**Upgrading.** The first SessionEnd in a project imports what the retired learning hooks had cached (`.claude/cache/auto-learn-cache.json`, `.claude/cache/learned-patterns.md`, `.claude/learning/patterns.json`) — once, idempotently. Patterns the old smart-learn hook inferred from the model's own writes are imported at the lowest confidence: visible and editable, never loaded unless you confirm them.
+**Upgrading.** The first SessionEnd in a project imports what the retired learning hooks had cached (`.claude/cache/auto-learn-cache.json`, `.claude/cache/learned-patterns.md`, `.claude/learning/patterns.json`) — once, idempotently. Once the import has succeeded the two `.claude/cache` files are deleted (only those files; a failed import keeps them, and a project imported by an earlier version loses them at its next SessionEnd). `.claude/learning/patterns.json` stays: the session-metrics hook still writes it and `learned-rules.md` is rendered from it. Patterns the old smart-learn hook inferred from the model's own writes are imported at the lowest confidence: visible and editable, never loaded unless you confirm them.
 
 **Reset:** `rm -rf .claude/instincts/` (project) or `~/.claude/instincts/` (global).
 
