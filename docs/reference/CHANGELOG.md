@@ -35,6 +35,14 @@ All notable changes to Archon OS will be documented in this file.
 - Measured on a plain Node project (`hook-bench`, auto vs `ARCHON_PACKS=all`): process counts per
   event unchanged (both pack hooks were already chain members); wall time equal within noise.
   The saving is context, not latency: 6 skills and 1 agent not routed to and 4 MCP servers' tools hidden.
+- **`project-packs.cjs --write` removes only the deny rules it added.** It dropped any
+  `mcp__plugin_archon-os_<server>__*` rule matching its own, including one the user wrote. Rules it
+  adds are now recorded in `.claude/cache/packs-managed-deny.json` (kept out of
+  `settings.local.json`, whose schema is Claude Code's) and only those are removed; a rule already
+  present is the user's and is never claimed. It exits 2 rather than write through a symlinked
+  `.claude/`, `settings.local.json` or cache path, writes via temp file + rename, and keeps the
+  file's indentation. Tests: `never removes a user-authored rule…`, `keeps a user-authored deny
+  rule…`, `refuses to write through a symlinked…`, `writes atomically and keeps the file's indentation`.
 - **Pack detection cannot hang a hook.** `package.json` (and the `.env` / `.envrc` / `.env.local`
   files `env-resolver` parses) were read with `readFileSync`, which blocks forever on a FIFO and
   never ends on a symlink to `/dev/zero`. New `safe-stdin.readRegularFile`: regular file only (a

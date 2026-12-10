@@ -943,7 +943,7 @@ What "inactive" can mean is limited by what Claude Code lets a plugin do:
 |---|---|
 | hooks | skipped by `lib/hook-flags.cjs` `isHookEnabled()` — the same gate as profiles, in `dispatch.cjs` and `run-hook.cjs` |
 | skills, agents, commands | still registered: Claude Code has no per-project switch for a plugin's skill or agent, and plugin skills ignore `skillOverrides`. session-start prints one `📦 Packs — not used by this project: …` line and `agent-detector` does not route to what it names |
-| MCP servers | `/project init` runs `scripts/project-packs.cjs --write`, which adds `mcp__plugin_archon-os_<server>__*` to `permissions.deny` in `.claude/settings.local.json` (removes the tools from context). The server process still starts — `disabledMcpjsonServers` covers only a project's own `.mcp.json`; the per-project switch for a plugin server is the `/mcp` panel, so the script prints which servers to toggle there |
+| MCP servers | `/project init` runs `scripts/project-packs.cjs --write`, which adds `mcp__plugin_archon-os_<server>__*` to `permissions.deny` in `.claude/settings.local.json` (removes the tools from context). It removes only rules it added (recorded in `.claude/cache/packs-managed-deny.json`) and refuses symlinked targets. The server process still starts — `disabledMcpjsonServers` covers only a project's own `.mcp.json`; the per-project switch for a plugin server is the `/mcp` panel, so the script prints which servers to toggle there |
 
 Detection reads the project root only (no recursion): in a monorepo whose
 root `package.json` does not list the framework, set `ARCHON_PACKS`.

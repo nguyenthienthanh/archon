@@ -15,10 +15,15 @@
  *     edits) — so the script prints which servers to toggle there.
  *
  * Its own deny rules are recomputed on every --write (a pack that became
- * active gets its tools back); every other rule in the file is left alone.
+ * active gets its tools back). Which rules are its own is recorded in
+ * .claude/cache/packs-managed-deny.json, not in the settings file (that schema
+ * is Claude Code's): only rules it added are ever removed, so a user's identical
+ * rule survives. It refuses to write through a symlinked .claude,
+ * settings.local.json or cache path, and writes via temp file + rename,
+ * keeping the file's indentation.
  *
  * Usage: project-packs.cjs [--dir <repo>] [--write] [--json]
- * Exit:  0 ok | 2 usage / unreadable settings
+ * Exit:  0 ok | 2 usage / unreadable settings / symlinked target
  */
 
 'use strict';
@@ -26,6 +31,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const packs = require('../hooks/lib/packs.cjs');
+const { readRegularFile } = require('../hooks/lib/safe-stdin.cjs');
 
 const PLUGIN_ROOT = path.join(__dirname, '..');
 
@@ -40,15 +46,72 @@ function pluginName() {
 const ruleFor = (plugin, server) => `mcp__plugin_${plugin}_${server}__*`;
 
 /**
- * Settings with this script's deny rules recomputed: one per inactive pack
- * server, none for the other pack servers, every unrelated rule kept in order.
+ * Settings with `wanted` deny rules present, and the rules this script owns.
+ * `managed` = the rules it added on earlier runs: only those are ever removed.
+ * A wanted rule already in the file that it did not add is the user's — kept,
+ * and never claimed. Every other rule stays in order.
+ *
+ * @returns {{settings: object, managed: string[]}}
  */
-function mergeDeny(settings, packServers, inactiveServers, plugin) {
-  const mine = new Set(packServers.map((s) => ruleFor(plugin, s)));
+function mergeDeny(settings, managed, wanted) {
+  const want = new Set(wanted);
+  const owned = new Set(managed);
   const perms = { ...((settings && settings.permissions) || {}) };
-  const kept = (Array.isArray(perms.deny) ? perms.deny : []).filter((r) => !mine.has(r));
-  perms.deny = [...kept, ...inactiveServers.map((s) => ruleFor(plugin, s))];
-  return { ...(settings || {}), permissions: perms };
+  const current = Array.isArray(perms.deny) ? perms.deny : [];
+  const kept = current.filter((r) => !(owned.has(r) && !want.has(r)));
+  const added = wanted.filter((r) => !kept.includes(r));
+  perms.deny = [...kept, ...added];
+  const nowOwned = wanted.filter((r) => added.includes(r) || (owned.has(r) && kept.includes(r)));
+  return { settings: { ...(settings || {}), permissions: perms }, managed: nowOwned };
+}
+
+// The settings schema is Claude Code's; ownership lives beside it, not in it.
+const MANAGED_FILE = path.join('cache', 'packs-managed-deny.json');
+
+function fail(msg) {
+  process.stderr.write(`${msg} — nothing written\n`);
+  process.exit(2);
+}
+
+/** Refuse any path component under the project that is a symlink: a write would land elsewhere. */
+function assertNoSymlink(root, rel) {
+  let p = root;
+  for (const part of rel.split(path.sep)) {
+    p = path.join(p, part);
+    let st;
+    try { st = fs.lstatSync(p); } catch { return; } // missing from here on: created as real dirs/files
+    if (st.isSymbolicLink()) fail(`${p} is a symlink; refusing to write through it`);
+  }
+}
+
+function readJsonFile(file, fallback) {
+  if (!fs.existsSync(file)) return { data: fallback, text: '' };
+  const read = readRegularFile(file);
+  if (!read) fail(`cannot read ${file}: not a regular file or larger than 1 MB — fix or remove it`);
+  try {
+    return { data: JSON.parse(read.text), text: read.text };
+  } catch (e) {
+    return fail(`cannot read ${file}: ${e.message} — fix or remove it`);
+  }
+}
+
+/** The indent the file already uses (tab or N spaces); 2 spaces for a new file. */
+function indentOf(text) {
+  const m = text.match(/^([ \t]+)"/m);
+  return m ? m[1] : 2;
+}
+
+// Temp file in the same directory + rename: a crash leaves the old file or the new one, never half.
+function writeAtomic(file, text) {
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  const tmp = `${file}.tmp.${process.pid}`;
+  try {
+    fs.writeFileSync(tmp, text, { flag: 'wx' });
+    fs.renameSync(tmp, file);
+  } catch (e) {
+    try { fs.unlinkSync(tmp); } catch { /* not created */ }
+    fail(`cannot write ${file}: ${e.message}`);
+  }
 }
 
 function parseArgs(argv) {
@@ -82,19 +145,22 @@ function main() {
 
   let wrote = null;
   if (args.write) {
-    const file = path.join(root, '.claude', 'settings.local.json');
-    let current = {};
-    try {
-      if (fs.existsSync(file)) current = JSON.parse(fs.readFileSync(file, 'utf8'));
-    } catch (e) {
-      process.stderr.write(`cannot read ${file}: ${e.message} — fix or remove it, nothing written\n`);
-      process.exit(2);
-    }
-    const next = mergeDeny(current, serversOf(all), offServers, plugin);
-    if (JSON.stringify(next) !== JSON.stringify(current)) {
-      fs.mkdirSync(path.dirname(file), { recursive: true });
-      fs.writeFileSync(file, `${JSON.stringify(next, null, 2)}\n`);
+    const settingsRel = path.join('.claude', 'settings.local.json');
+    const managedRel = path.join('.claude', MANAGED_FILE);
+    assertNoSymlink(root, settingsRel);
+    assertNoSymlink(root, managedRel);
+    const file = path.join(root, settingsRel);
+    const managedFile = path.join(root, managedRel);
+    const { data: current, text } = readJsonFile(file, {});
+    const { data: prev } = readJsonFile(managedFile, { rules: [] });
+    const managed = Array.isArray(prev && prev.rules) ? prev.rules.filter((r) => typeof r === 'string') : [];
+    const next = mergeDeny(current, managed, offServers.map((s) => ruleFor(plugin, s)));
+    if (JSON.stringify(next.settings) !== JSON.stringify(current)) {
+      writeAtomic(file, `${JSON.stringify(next.settings, null, indentOf(text))}\n`);
       wrote = file;
+    }
+    if (JSON.stringify(next.managed) !== JSON.stringify(managed)) {
+      writeAtomic(managedFile, `${JSON.stringify({ rules: next.managed }, null, 2)}\n`);
     }
   }
 
