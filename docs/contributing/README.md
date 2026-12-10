@@ -99,8 +99,9 @@ Claude Code session that has the plugin's own variables exported, so a test that
 variable being *absent* must set `ARCHON_ENV_COMPAT_OFF=true` rather than deleting names one by
 one — see the note in `__tests__/hooks/post-compact-plan-context.test.cjs`.
 
-**Counts are generated.** Component numbers in docs come from `scripts/sync-version.sh`. Don't
-hand-edit them; run it.
+**Counts are generated.** Component numbers come from `archon-os/scripts/ci/generate-stats.sh`
+(→ `archon-os/stats.json`) and are checked by `archon-os/scripts/ci/validate-counts.sh` and
+`validate-readme-counts.sh`. Don't hand-edit them; run those.
 
 **Reference integrity is gated.** `bash scripts/audit/audit-refs.sh` catches dead links, dead
 file references, and orphan rules. Run it before you push.

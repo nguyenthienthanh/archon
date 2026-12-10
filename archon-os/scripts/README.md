@@ -9,11 +9,9 @@
 ```
 scripts/
 ├── ci/                 # CI/CD scripts (GitHub Actions)
-├── learn/              # Learning system scripts
 ├── supabase/           # Database setup scripts
 ├── visual/             # Visual testing scripts
 ├── workflow/           # Workflow management scripts
-├── test/               # Test utilities
 └── *.sh                # Root-level utility scripts (AI/Claude)
 ```
 
@@ -21,21 +19,18 @@ scripts/
 
 ## Quick Reference
 
+Not an exhaustive list — `ls scripts/` is. Scripts with no caller (hook,
+command/skill/rule, other script, CI, test) are deleted rather than listed.
+
 ```toon
-scripts[34]{category,script,purpose}:
+scripts[24]{category,script,purpose}:
   integration,confluence-fetch.sh,Fetch Confluence pages with TOON output
-  integration,setup-integrations.sh,Interactive integration setup (Jira/Confluence/Slack/Figma)
-  integration,test-integrations.sh,Test all configured integrations
   workflow,init-workflow.sh,Initialize new workflow
   workflow,workflow-manager.sh,Manage workflow state
-  workflow,workflow-status.sh,Show workflow status
   workflow,phase-transition.sh,Handle phase transitions
   workflow,save-deliverable.sh,Save workflow deliverables
   workflow,save-mcp-response.sh,Save MCP responses
-  workflow,track-tokens.sh,Track token usage
   workflow,workflow-export-toon.sh,Export workflow to TOON format
-  workflow,migrate-workflows.sh,Migrate old workflow data
-  learn,submit-feedback.sh,Submit feedback to learning system
   supabase,setup.sh,Set up Supabase database schema
   supabase,schema.sql,Full database schema
   supabase,bootstrap.sql,Bootstrap SQL for first-time setup
@@ -52,10 +47,6 @@ scripts[34]{category,script,purpose}:
   utility,file-registry-gen.sh,Generate key files index (entry points / configs / hub files)
   utility,architecture-gen.sh,Analyze architecture type / dependencies / patterns / data flow
   utility,session-handoff.sh,Create session handoff files
-  utility,response-save.sh,Save large responses to files
-  utility,detect-design-system.sh,Detect design system in project
-  utility,discover-agents.sh,Discover available agents
-  utility,generate-report.sh,Generate workflow reports
   utility,claude-md-update.sh,Update CLAUDE.md files
 ```
 
@@ -95,16 +86,6 @@ Just mention the ticket in your prompt (e.g. *"please look at PROJ-123"*) and th
 
 **Requirements:** Same as Jira (shares Atlassian credentials)
 
-### Setup All Integrations
-
-```bash
-# Interactive setup for all integrations
-./scripts/setup-integrations.sh
-
-# Test configured integrations
-./scripts/test-integrations.sh
-```
-
 ---
 
 ## Workflow Scripts
@@ -113,20 +94,6 @@ Just mention the ticket in your prompt (e.g. *"please look at PROJ-123"*) and th
 
 ```bash
 ./scripts/workflow/init-workflow.sh "Task description"
-```
-
-### Check Status
-
-```bash
-./scripts/workflow/workflow-status.sh
-```
-
-### Track Tokens
-
-```bash
-./scripts/workflow/track-tokens.sh show
-./scripts/workflow/track-tokens.sh log
-./scripts/workflow/track-tokens.sh estimate "Your text here"
 ```
 
 ### Phase Transitions
@@ -157,12 +124,6 @@ export SUPABASE_URL="https://your-project.supabase.co"
 export SUPABASE_PUBLISHABLE_KEY="your-publishable-key"
 export SUPABASE_SECRET_KEY="your-secret-key"
 export ARCHON_LEARNING_ENABLED="true"
-```
-
-### Submit Feedback
-
-```bash
-./scripts/learn/submit-feedback.sh
 ```
 
 ---
@@ -222,12 +183,6 @@ export ARCHON_LEARNING_ENABLED="true"
 ```bash
 # Compress large context for token optimization
 ./scripts/context-compress.sh input.md output.md
-```
-
-### Detect Design System
-
-```bash
-./scripts/detect-design-system.sh
 ```
 
 ---
