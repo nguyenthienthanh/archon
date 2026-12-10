@@ -1,5 +1,5 @@
 ---
-last_aligned_with: v4.0.0-alpha.7
+last_aligned_with: v4.0.0-alpha.8
 status: reference
 audience: contributor
 ---
@@ -11,6 +11,8 @@ All notable changes to Archon OS will be documented in this file.
 ---
 
 ## [Unreleased]
+
+## [4.0.0-alpha.8] - 2026-12-10 (Hook profiles, instincts, rubric, gate bench, Slack MCP removed)
 
 ### Removed — bundled Slack MCP server
 
