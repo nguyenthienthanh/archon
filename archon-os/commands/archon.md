@@ -59,7 +59,7 @@ Plugin setup and configuration.
 ```toon
 subs[3]{sub,purpose}:
   "/archon setup activate","Quick-activate Archon OS in current project"
-  "/archon setup integrations","Configure JIRA/Confluence/Slack/Figma tokens"
+  "/archon setup integrations","Configure JIRA/Confluence/Figma tokens"
   "/archon setup cli","Install af CLI globally"
 ```
 

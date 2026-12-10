@@ -69,7 +69,7 @@ Archon OS v4.0.0-alpha.3 — Ready
   Skills:   45 available (loaded on demand)
   Rules:    69 available (20 core + 20 agent + 29 workflow, read on demand)
   Hooks:    49 registered
-  MCP:      context7, playwright, vitest, firebase, figma, slack
+  MCP:      context7, playwright, vitest, firebase, figma
 ```
 
 **One more thing, once per project:**

@@ -65,7 +65,6 @@ graph TB
             DO[devops]
             JI[jira-operations]
             CO[confluence-operations]
-            SL[slack-operations]
         end
 
         subgraph "Skills"
@@ -82,7 +81,6 @@ graph TB
         JIRA[JIRA API]
         CONF[Confluence API]
         FIG[Figma API]
-        SLACK[Slack API]
     end
 
     subgraph "State Management"
@@ -101,7 +99,6 @@ graph TB
     JI --> JIRA
     CO --> CONF
     UI --> FIG
-    SL --> SLACK
 
     WO --> STATE
     SK3 --> CONTEXT
@@ -207,7 +204,6 @@ sequenceDiagram
     QA->>QA: Run all tests + verify coverage ≥80%
     QA->>PM: Generate docs
     PM->>PM: Update README, API docs
-    PM->>PM: Send Slack notification
     PM->>PM: Update JIRA ticket
     PM-->>U: Workflow Complete ✓
 ```

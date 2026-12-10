@@ -12,7 +12,9 @@ All notable changes to Archon OS will be documented in this file.
 
 ## [Unreleased]
 
-### Dead code and stale claims (wave: deadcode)
+### Removed — bundled Slack MCP server
+
+- **Slack is no longer a bundled MCP server** (6 → 5). `@modelcontextprotocol/server-slack` is deprecated with no trusted replacement, so it is gone from `.mcp.json`, the `plugin.json` rate limits, the `devops` allowlist, `.envrc.template` (`SLACK_*`), the ccpm/project config templates, `archon setup slack`, `save-mcp-response.sh` types and the Phase 5 "notify Slack" step, along with every doc, rule and command that presented it as shipped. Slack token secret-detection patterns stay. To keep using Slack, add your own server to your project's `.mcp.json`.
 
 - **Destructive SQL to a database MCP server is now refused.** `db-access-policy.md` said it was
   blocked; nothing blocked it. `mcp-call-gate` now exits 2 on `DROP`, `TRUNCATE`,

@@ -14,7 +14,7 @@ os_map[10]{concept,implementation,detail}:
   Scheduler,5-phase TDD workflow,Priority-based phase progression
   Interrupts,Approval gates (P1 + P3),Human-in-the-loop checkpoints
   IPC,Handoff state / TOON snapshots,Agent-to-agent data passing
-  Device Drivers,6 MCP servers,Auto-invoked external interfaces
+  Device Drivers,5 MCP servers,Auto-invoked external interfaces
   Filesystem,Project files on disk,Read on demand — never preload
   Compression,TOON format,Minimize memory footprint
   Context Switch,Agent swap protocol,Save state → evict → load new → inject

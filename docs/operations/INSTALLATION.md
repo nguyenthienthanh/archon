@@ -77,10 +77,6 @@ export CONFLUENCE_API_TOKEN="your-confluence-api-token"
 # Figma (auto-triggers on Figma URLs)
 export FIGMA_API_TOKEN="your-figma-token"
 
-# Slack (Phase 5 completion notifications)
-export SLACK_BOT_TOKEN="xoxb-..."
-export SLACK_CHANNEL="#archon-bot"
-
 # Supabase (for cross-machine learning sync — local fallback works without this)
 export SUPABASE_URL="https://your-project.supabase.co"
 export SUPABASE_SECRET_KEY="eyJ..."
@@ -110,7 +106,7 @@ firebase-debug.log
 
 ## What you don't need to install
 
-- **Per-MCP CLIs.** Bundled MCPs (context7, playwright, vitest, firebase, figma, slack) are auto-invoked when context matches. Some need a one-time login (`firebase login`) or an env-var token (above). Optional MCPs (postgres, redis) live in `.mcp.json` with `disabled: true` — flip to enable. See [MCP_GUIDE.md](MCP_GUIDE.md).
+- **Per-MCP CLIs.** Bundled MCPs (context7, playwright, vitest, firebase, figma) are auto-invoked when context matches. Some need a one-time login (`firebase login`) or an env-var token (above). Optional MCPs (postgres, redis) live in `.mcp.json` with `disabled: true` — flip to enable. See [MCP_GUIDE.md](MCP_GUIDE.md).
 - **Learning system setup.** Runs locally with zero config — just enabled by default. Cloud sync via Supabase is optional. See [LEARNING_SYSTEM.md](LEARNING_SYSTEM.md).
 - **Phase scripts.** Lifecycle is in `.cjs` hooks (in the plugin), not user-editable phase files.
 

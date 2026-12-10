@@ -57,7 +57,7 @@ project-contexts/
 - Team members and roles
 - Regional configurations (if multi-region)
 - Reviewer assignments
-- Integration credentials (JIRA, Confluence, Slack)
+- Integration credentials (JIRA, Confluence, Figma)
 - Custom workflow settings
 
 ### conventions.md

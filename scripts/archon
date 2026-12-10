@@ -140,30 +140,6 @@ handle_setup() {
       echo "  claude --channels plugin:fakechat@claude-plugins-official"
       ;;
 
-    slack)
-      echo "Slack MCP Setup"
-      echo "==================="
-      echo ""
-      echo "Archon OS bundles a Slack MCP server for notifications."
-      echo ""
-      echo "1. Create Slack App: https://api.slack.com/apps"
-      echo "   - Add scopes: chat:write, channels:history, channels:read, users:read"
-      echo "   - Install to workspace → get Bot Token (xoxb-...)"
-      echo ""
-      echo "2. Add to your .envrc:"
-      echo "   export SLACK_BOT_TOKEN=\"xoxb-your-token\""
-      echo "   export SLACK_TEAM_ID=\"T0123456789\""
-      echo ""
-      echo "3. Reload env in Claude Code:"
-      echo "   project:reload-env"
-      echo ""
-      echo "4. Test:"
-      echo "   Ask Claude to post a message to a Slack channel."
-      echo ""
-      echo "Archon OS auto-invokes Slack MCP for Phase 9 notifications"
-      echo "and workflow completion alerts."
-      ;;
-
     schedule)
       echo "Scheduled Tasks Setup"
       echo "========================="
@@ -197,7 +173,6 @@ handle_setup() {
       echo "  cli        Install globally (type 'archon' anywhere)"
       echo "  remote     Remote Control (drive from phone/browser)"
       echo "  channels   Channels (Telegram, Discord, webhooks)"
-      echo "  slack      Slack MCP notifications"
       echo "  schedule   Scheduled tasks and cron jobs"
       ;;
   esac
@@ -462,7 +437,7 @@ json.dump(data, open(tf, 'w'), indent=2)
     echo "Usage: $CLI_NAME <command>"
     echo ""
     echo "Commands:"
-    echo "  setup      Setup guides (cli, remote, channels, slack, schedule)"
+    echo "  setup      Setup guides (cli, remote, channels, schedule)"
     echo "  install    Show install instructions"
     echo "  update     Check for updates"
     echo "  version    Show current version"

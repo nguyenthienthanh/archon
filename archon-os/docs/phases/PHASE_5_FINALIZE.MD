@@ -3,13 +3,13 @@
 **Phase:** 5/5 - Finalize
 **Duration:** 30-60 minutes
 **Agents:** pm-operations-orchestrator
-**Deliverables:** Updated documentation, CHANGELOG entry, notification sent, workflow summary
+**Deliverables:** Updated documentation, CHANGELOG entry, workflow summary
 
 ---
 
 ## Goal
 
-Generate documentation, send notifications, and close the workflow. This phase auto-completes (no approval gate).
+Generate documentation and close the workflow. This phase auto-completes (no approval gate).
 
 ---
 
@@ -49,23 +49,7 @@ Group entries by: Added, Updated, Fixed, Removed.
 
 ---
 
-### Step 3: Send Notifications (5 min)
-
-If Slack is configured (`SLACK_BOT_TOKEN` in `.envrc`), send a workflow completion notification:
-
-```markdown
-Workflow Complete: [task description]
-- Phase 1-5 completed successfully
-- Files changed: [count]
-- Tests: [pass/fail count]
-- Coverage: [percentage]
-```
-
-If Slack is not configured, skip silently.
-
----
-
-### Step 4: Create Workflow Summary (10 min)
+### Step 3: Create Workflow Summary (10 min)
 
 Generate a concise summary of the entire workflow:
 
@@ -97,7 +81,6 @@ Mark workflow state as **complete**.
 
 - [ ] All documentation updated and consistent
 - [ ] CHANGELOG entry added
-- [ ] Notifications sent (if Slack configured)
 - [ ] Workflow state marked complete
 - [ ] Workflow summary generated
 

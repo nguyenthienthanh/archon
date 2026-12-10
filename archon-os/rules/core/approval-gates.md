@@ -26,7 +26,7 @@ phases[5]{phase,name,type,auto_stop_if}:
   2,Test RED,⚡ Auto,Tests pass (should fail)
   3,Build GREEN,✋ Approval,—
   4,Refactor + Review,⚡ Auto,Tests fail or critical security issues
-  5,Finalize,⚡ Auto-complete,Never (skip Share if no Slack)
+  5,Finalize,⚡ Auto-complete,Never
 ```
 
 **Legend:** ✋ = Wait for user | ⚡ = Auto-continue | ⚡* = Auto unless issues

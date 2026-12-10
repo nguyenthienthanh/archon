@@ -36,9 +36,8 @@ Show navigation after: phase completed, approval gate, phase rejected, phase mod
 ## Skip Detection
 
 ```toon
-auto_skips[3]{phase,skip_when}:
+auto_skips[2]{phase,skip_when}:
   Phase 1 (UI part),No UI components detected
-  Phase 5 (Share part),Slack not configured
   Any phase,User explicitly skipped
 ```
 

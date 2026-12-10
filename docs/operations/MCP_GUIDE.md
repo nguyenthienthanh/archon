@@ -26,17 +26,18 @@ User Message → Claude → MCP Server → External Service
 
 ## MCP Servers
 
-All 6 bundled MCP servers are configured in `.mcp.json`, and all 6 are enabled:
+All 5 bundled MCP servers are configured in `.mcp.json`, and all 5 are enabled:
 
 ```toon
-servers[6]{name,package,purpose,requires}:
+servers[5]{name,package,purpose,requires}:
   context7,@upstash/context7-mcp,Library docs (MUI Tailwind React etc),None
   playwright,@playwright/mcp,Browser automation + E2E testing (v3.7.3+ default e2e runner),None
   vitest,@djankies/vitest-mcp,Test execution + coverage,None
   firebase,firebase-tools,Firebase project management + Firestore + Auth,firebase login
   figma,figma-developer-mcp,Design file fetching,FIGMA_API_TOKEN
-  slack,@modelcontextprotocol/server-slack,Team notifications,SLACK_BOT_TOKEN + SLACK_TEAM_ID
 ```
+
+Slack is no longer bundled: `@modelcontextprotocol/server-slack` is deprecated and has no trusted replacement, so Archon OS ships no Slack server and no Slack notification step.
 
 **Every entry in `.mcp.json` starts.** There is no "off" switch inside the file — Claude Code **ignores a `"disabled": true` field** and launches the server anyway. (Measured: `chrome-devtools` sat in `.mcp.json` marked `disabled: true` and still ran 6 live processes, one of them a real Chrome.) So the only way to keep a server off is to *not list it*. Anything you add here is a server you are choosing to run on every session.
 
@@ -111,7 +112,6 @@ Claude detects context and uses appropriate MCP:
 | "Set up Firebase Auth" | firebase | Manages Firebase project |
 | "Query Firestore" | firebase | Reads/writes Firestore data |
 | "Get the Figma design" | figma* | Fetches design tokens |
-| "Notify the team" | slack* | Sends message |
 
 *Requires API token setup (optional MCP)
 
@@ -128,19 +128,14 @@ Claude detects context and uses appropriate MCP:
 | vitest | None | Uses project's vitest config |
 | firebase | Google login | Run `firebase login` in terminal |
 | figma | API token | Set `FIGMA_API_TOKEN` in `.envrc` |
-| slack | Bot token | Set `SLACK_BOT_TOKEN` + `SLACK_TEAM_ID` in `.envrc` |
 
-### Environment Variables (for Figma & Slack)
+### Environment Variables (for Figma)
 
 Create `.envrc` in your project root:
 
 ```bash
 # Figma - Get from https://www.figma.com/developers/api#access-tokens
 export FIGMA_API_TOKEN="your-figma-token"
-
-# Slack - Get from https://api.slack.com/apps → OAuth & Permissions
-export SLACK_BOT_TOKEN="xoxb-your-bot-token"
-export SLACK_TEAM_ID="T0123456789"
 ```
 
 Then run `direnv allow` or `source .envrc` to load them.

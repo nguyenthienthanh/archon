@@ -61,13 +61,6 @@ integrations:
   confluence:
     url: ""  # https://yourcompany.atlassian.net/wiki
     space_key: "DEV"  # Your Confluence space
-  
-  slack:
-    webhook_url: ""  # Add via environment variables
-    channels:
-      dev: "#dev-team"
-      qa: "#qa-team"
-      general: "#project-updates"
 
 workflow:
   # Test coverage settings

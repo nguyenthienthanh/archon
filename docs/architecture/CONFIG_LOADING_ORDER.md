@@ -50,7 +50,7 @@ export ARCHON_DEFAULT_COVERAGE="85"
 **Priority:** 🔴 **HIGHEST** - Overrides everything
 
 **When to use:**
-- ✅ Integration credentials (JIRA, Slack, Figma)
+- ✅ Integration credentials (JIRA, Figma)
 - ✅ Per-user customization
 - ✅ CI/CD configuration
 - ✅ Temporary overrides
@@ -562,7 +562,7 @@ env | grep Archon OS
 ```bash
 # Show all config sources
 echo "=== Environment Variables ==="
-env | grep -E "(Archon OS|JIRA|FIGMA|SLACK)"
+env | grep -E "(Archon OS|JIRA|FIGMA)"
 
 echo "=== Active Project ==="
 grep -A 2 "active_project:" archon-os/ccpm-config.yaml

@@ -185,7 +185,7 @@ Only activates when needed. Simple tasks stay single-agent (saves ~3x tokens).
 "Deploy to Firebase"      → firebase manages the project
 ```
 
-Plus Figma design fetching and Slack notifications.
+Plus Figma design fetching.
 
 <details>
 <summary>More features</summary>

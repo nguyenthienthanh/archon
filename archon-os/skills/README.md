@@ -153,4 +153,4 @@ If a skill needs slash exposure for the user → wrap it in a thin `commands/<na
 ---
 
 > **Externalized:** Godot (archon-os-godot-addon), SEO/GEO (archon-os-seo-addon)
-> **MCP:** JIRA, Figma, Slack, Firebase handled via bundled MCP servers (`.mcp.json`)
+> **MCP:** JIRA, Figma, Firebase handled via bundled MCP servers (`.mcp.json`)
