@@ -359,6 +359,115 @@ describe('compact-handoff', () => {
       expect(readSaved('session-sess-sto').reason).toBe('stop-threshold');
     });
 
+    // ── Token-based compact suggestion (port of ECC suggest-compact.js) ──
+    const usageTurn = (tokens) => ({
+      type: 'assistant',
+      message: { model: 'claude-x', usage: { input_tokens: 1000, cache_read_input_tokens: tokens - 1500, cache_creation_input_tokens: 500, output_tokens: 99999 } },
+    });
+
+    it('latestContextTokens sums input + cache tokens of the newest assistant usage (output excluded)', () => {
+      const { latestContextTokens } = require('../../archon-os/hooks/compact-handoff.cjs');
+      const file = writeTranscript([usageTurn(50000), { type: 'user', message: { content: 'x' } }, usageTurn(170000)]);
+      expect(latestContextTokens(file)).toBe(170000);
+      expect(latestContextTokens(path.join(root, 'missing.jsonl'))).toBeNull();
+      expect(latestContextTokens(writeTranscript([{ type: 'user', message: { content: 'x' } }]))).toBeNull();
+    });
+
+    it('Stop suggests /compact at 160K, stays quiet inside the same 60K step, fires again after it', () => {
+      const t = path.join(root, 'grow.jsonl');
+      const stop = (tokens, session = 'sess-grow') => {
+        fs.writeFileSync(t, JSON.stringify(usageTurn(tokens)));
+        return run([], { session_id: session, transcript_path: t }).stdout;
+      };
+      expect(stop(150000)).toBe('');
+      const first = JSON.parse(stop(165000));
+      expect(first.systemMessage).toMatch(/\/compact/);
+      expect(first.systemMessage).toContain('165k');
+      expect(stop(200000)).toBe('');
+      expect(JSON.parse(stop(221000)).systemMessage).toContain('221k');
+      expect(stop(230000)).toBe('');
+      // A different session starts its own count.
+      expect(JSON.parse(stop(170000, 'sess-other')).systemMessage).toMatch(/\/compact/);
+    });
+
+    it('compact suggestion honours ARCHON_COMPACT_SUGGEST_TOKENS=0 (off) and saves a handoff when it fires', () => {
+      const t = path.join(root, 'big.jsonl');
+      fs.writeFileSync(t, JSON.stringify(usageTurn(170000)));
+      expect(run([], { session_id: 'sess-off0000', transcript_path: t }, { ARCHON_COMPACT_SUGGEST_TOKENS: '0' }).stdout).toBe('');
+      run([], { session_id: 'sess-on00000', transcript_path: t });
+      expect(readSaved('session-sess-on0').reason).toBe('compact-suggest');
+    });
+
+    // ── Tried and failed / Not tried yet ──
+    it('failedAttempts lists tool calls whose result was an error, newest last', () => {
+      const { failedAttempts } = require('../../archon-os/hooks/compact-handoff.cjs');
+      const file = writeTranscript([
+        { type: 'assistant', message: { content: [{ type: 'tool_use', id: 't1', name: 'Bash', input: { command: 'npm test' } }] } },
+        { type: 'user', message: { content: [{ type: 'tool_result', tool_use_id: 't1', is_error: true, content: 'Error: 3 failed\nmore' }] } },
+        { type: 'assistant', message: { content: [{ type: 'tool_use', id: 't2', name: 'Read', input: { file_path: '/a/b.js' } }] } },
+        { type: 'user', message: { content: [{ type: 'tool_result', tool_use_id: 't2', content: 'fine' }] } },
+        { type: 'assistant', message: { content: [{ type: 'tool_use', id: 't3', name: 'Edit', input: { file_path: '/a/c.js' } }] } },
+        { type: 'user', message: { content: [{ type: 'tool_result', tool_use_id: 't3', is_error: true, content: [{ type: 'text', text: 'old_string not found' }] }] } },
+      ]);
+      expect(failedAttempts(file)).toEqual([
+        'Bash `npm test` → Error: 3 failed',
+        'Edit `/a/c.js` → old_string not found',
+      ]);
+      expect(failedAttempts(null)).toEqual([]);
+    });
+
+    it('handoff renders "Tried and failed" and "Not tried yet"; manual entries survive an auto save', () => {
+      const t = writeTranscript([
+        { type: 'custom-title', customTitle: 'Gamma' },
+        { type: 'user', message: { content: 'gamma work' } },
+        { type: 'assistant', message: { content: [{ type: 'tool_use', id: 't1', name: 'Bash', input: { command: 'make' } }] } },
+        { type: 'user', message: { content: [{ type: 'tool_result', tool_use_id: 't1', is_error: true, content: 'no rule' }] } },
+      ]);
+      const env = { ARCHON_CLAUDE_SESSION_ID: 'sess-g', ARCHON_TRANSCRIPT_PATH: t };
+      run(['--save', '--tried-failed', 'retry loop: deadlocks on lock file', '--not-tried', 'flock instead of pidfile', '--not-tried', 'drop the cache'], {}, env);
+      let saved = readSaved('gamma');
+      expect(saved.tried_failed).toEqual(['retry loop: deadlocks on lock file', 'Bash `make` → no rule']);
+      expect(saved.not_tried).toEqual(['flock instead of pidfile', 'drop the cache']);
+
+      run(['--pre-compact'], { trigger: 'auto', session_id: 'sess-g', transcript_path: t });
+      saved = readSaved('gamma');
+      expect(saved.not_tried).toEqual(['flock instead of pidfile', 'drop the cache']);
+      expect(saved.tried_failed).toContain('retry loop: deadlocks on lock file');
+
+      const md = fs.readFileSync(path.join(handoffsDir(), 'gamma.md'), 'utf8');
+      expect(md).toContain('## Tried and failed');
+      expect(md).toContain('## Not tried yet');
+      expect(md).toContain('flock instead of pidfile');
+      expect(md.indexOf('## Tried and failed')).toBeLessThan(md.indexOf('## How to continue'));
+    });
+
+    it('both sections render a placeholder when empty, so the reader knows nothing was recorded', () => {
+      const out = generateResumeContext({ name: 'x' });
+      expect(out).toContain('## Tried and failed');
+      expect(out).toContain('## Not tried yet');
+    });
+
+    // ── Bound to the worktree ──
+    it('handoff records its worktree; a handoff from another worktree is neither resumed nor listed', () => {
+      const t = writeTranscript([{ type: 'custom-title', customTitle: 'Delta' }, { type: 'user', message: { content: 'delta work' } }]);
+      run(['--pre-compact'], { trigger: 'auto', session_id: 'sess-d', transcript_path: t });
+      expect(readSaved('delta').worktree).toBe(fs.realpathSync(root));
+
+      const foreign = readSaved('delta');
+      foreign.worktree = '/some/other/project';
+      foreign.name = 'foreign';
+      foreign.session_id = 'sess-f';
+      fs.writeFileSync(path.join(handoffsDir(), 'foreign.json'), JSON.stringify(foreign));
+
+      const resumed = run(['--resume'], { source: 'resume', session_id: 'sess-f' }).stdout;
+      expect(resumed).not.toContain('delta work');
+      expect(resumed).not.toContain('# 🔄 Archon OS — resume');
+      expect(run(['--show', 'foreign'], {}).stdout).toContain('No handoff');
+      const list = JSON.parse(run(['--resume'], { source: 'startup', session_id: 'sess-new' }).stdout).hookSpecificOutput.additionalContext;
+      expect(list).toContain('delta');
+      expect(list).not.toContain('foreign');
+    });
+
     it('ARCHON_COMPACT_HANDOFF_DISABLED=true writes nothing', () => {
       writeRun('fix-0913', 'in_progress');
       run(['--pre-compact'], { trigger: 'auto', session_id: 's1' }, { ARCHON_COMPACT_HANDOFF_DISABLED: 'true' });

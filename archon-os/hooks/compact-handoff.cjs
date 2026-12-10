@@ -77,6 +77,18 @@ const LIST_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 const CODE_MARKERS = ['.git', 'package.json', 'pyproject.toml', 'requirements.txt', 'setup.py',
   'go.mod', 'Cargo.toml', 'pom.xml', 'build.gradle', 'build.gradle.kts', 'composer.json',
   'Gemfile', 'pubspec.yaml', 'Package.swift', 'mix.exs', 'deno.json', 'CMakeLists.txt', 'Makefile'];
+/**
+ * Token-based /compact suggestion (ported from ECC suggest-compact.js): first
+ * at 160K tokens — 80% of a 200K window — then again every 60K of growth.
+ * A token count, not a tool-call count: a few large reads fill the window in
+ * very few calls. Override: ARCHON_COMPACT_SUGGEST_TOKENS (0 = off) and
+ * ARCHON_COMPACT_SUGGEST_INTERVAL.
+ */
+const COMPACT_SUGGEST_TOKENS = 160000;
+const COMPACT_SUGGEST_INTERVAL = 60000;
+const USAGE_TAIL_BYTES = 512 * 1024;
+const FAILED_TAIL_BYTES = 4 * 1024 * 1024;
+const FAILED_ATTEMPTS_LIMIT = 8;
 const PLAN_DOC_RE = /(plan|roadmap|handoff|backlog|todo)[^/]*\.(md|markdown|html|txt)$/i;
 const OPEN_RUN_STATUSES = new Set(['in_progress', 'paused', 'active', 'blocked']);
 
@@ -206,13 +218,30 @@ function sessionTitle(transcriptPath) {
   return custom || ai || null;
 }
 
-/** Existing handoffs, newest first. */
-function listHandoffs(p = getPaths()) {
+/** Resolved real path, so /var and /private/var (macOS) compare equal. */
+function realRoot(dir) {
+  try { return fs.realpathSync(dir); } catch { return path.resolve(dir); }
+}
+
+/**
+ * Pure-ish: does this handoff belong to the worktree at `root`?
+ *
+ * A handoff records the worktree it was saved in. One from another worktree or
+ * project (a copied `.claude/`, a redirected ARCHON_PROJECT_ROOT) is never
+ * resumed, listed or shown here — its prompts are not ours to inject. Handoffs
+ * saved before the field existed carry no worktree and stay visible.
+ */
+function sameWorktree(handoff, root) {
+  return !handoff.worktree || handoff.worktree === realRoot(root);
+}
+
+/** Existing handoffs of this worktree, newest first (`all` includes foreign ones). */
+function listHandoffs(p = getPaths(), { all = false } = {}) {
   let files;
   try { files = fs.readdirSync(p.handoffsDir).filter((f) => f.endsWith('.json')); } catch { return []; }
   return files
     .map((f) => readJson(path.join(p.handoffsDir, f)))
-    .filter((h) => h && h.name && h.saved_at)
+    .filter((h) => h && h.name && h.saved_at && (all || sameWorktree(h, p.root)))
     .sort((a, b) => new Date(b.saved_at) - new Date(a.saved_at));
 }
 
@@ -416,6 +445,122 @@ function recentUserPrompts(transcriptPath, n = 3, windows = [512 * 1024, 4 * 102
   }
 }
 
+/** The last `bytes` of a file as lines (first line dropped when cut), or []. */
+function tailLines(file, bytes) {
+  if (!file) return [];
+  let fd;
+  try { fd = fs.openSync(file, 'r'); } catch { return []; }
+  try {
+    const size = fs.fstatSync(fd).size;
+    const len = Math.min(size, bytes);
+    const buf = Buffer.alloc(len);
+    fs.readSync(fd, buf, 0, len, size - len);
+    const lines = buf.toString('utf-8').split('\n');
+    return len < size ? lines.slice(1) : lines;
+  } catch {
+    return [];
+  } finally {
+    fs.closeSync(fd);
+  }
+}
+
+/**
+ * Tokens in the context window right now: input + cache-read + cache-creation
+ * of the newest assistant `usage` record (output tokens are not context yet).
+ * Same measure as ECC's suggest-compact; null when the transcript has none.
+ */
+function latestContextTokens(transcriptPath) {
+  const lines = tailLines(transcriptPath, USAGE_TAIL_BYTES);
+  for (let i = lines.length - 1; i >= 0; i -= 1) {
+    if (!lines[i].includes('"usage"')) continue;
+    let e;
+    try { e = JSON.parse(lines[i]); } catch { continue; }
+    const u = e && e.message && e.message.usage;
+    if (!u) continue;
+    const n = (k) => (Number.isFinite(u[k]) ? u[k] : 0);
+    const total = n('input_tokens') + n('cache_read_input_tokens') + n('cache_creation_input_tokens');
+    if (total > 0) return total;
+  }
+  return null;
+}
+
+/** Positive integer from env, `fallback` when unset/invalid; 0 is a valid "off". */
+function envTokens(name, fallback) {
+  const raw = process.env[name];
+  if (raw === undefined || raw === '') return fallback;
+  const v = Number.parseInt(raw, 10);
+  return Number.isInteger(v) && v >= 0 ? v : fallback;
+}
+
+/**
+ * Pure: suggestion bucket for a context size. -1 below the threshold, 0 at
+ * it, +1 for every `interval` tokens beyond — the suggestion fires only when
+ * the bucket rises past the last one it fired for.
+ */
+function compactBucket(tokens, threshold = COMPACT_SUGGEST_TOKENS, interval = COMPACT_SUGGEST_INTERVAL) {
+  if (!Number.isFinite(tokens) || threshold <= 0 || tokens < threshold) return -1;
+  return Math.floor((tokens - threshold) / (interval > 0 ? interval : COMPACT_SUGGEST_INTERVAL));
+}
+
+/**
+ * Stop: a /compact suggestion when this session's context crossed into a new
+ * bucket, else null. State is one small file keyed by session, so a new
+ * session starts counting from zero.
+ */
+function compactSuggestion(p, input, transcript) {
+  const threshold = envTokens('ARCHON_COMPACT_SUGGEST_TOKENS', COMPACT_SUGGEST_TOKENS);
+  if (threshold <= 0) return null;
+  const tokens = latestContextTokens(transcript);
+  const bucket = compactBucket(tokens, threshold, envTokens('ARCHON_COMPACT_SUGGEST_INTERVAL', COMPACT_SUGGEST_INTERVAL));
+  if (bucket < 0) return null;
+  const key = input.session_id || transcript;
+  const file = path.join(p.cache, 'compact-suggest.json');
+  const last = readJson(file);
+  if (last && last.session === key && Number.isInteger(last.bucket) && bucket <= last.bucket) return null;
+  try {
+    fs.mkdirSync(p.cache, { recursive: true });
+    fs.writeFileSync(file, JSON.stringify({ session: key, bucket }));
+  } catch { /* best effort: worst case the suggestion repeats */ }
+  return { tokens, bucket };
+}
+
+/** Pure-ish: text of a tool_result's content (string or text blocks). */
+function resultText(content) {
+  if (typeof content === 'string') return content;
+  if (Array.isArray(content)) return content.filter((c) => c && c.type === 'text').map((c) => c.text).join('\n');
+  return '';
+}
+
+/**
+ * Mechanical "Tried and failed": tool calls whose result came back as an
+ * error, newest last. Evidence, not opinion — the why-it-failed judgement
+ * stays with the agent (`--save --tried-failed`).
+ */
+function failedAttempts(transcriptPath, limit = FAILED_ATTEMPTS_LIMIT) {
+  const uses = new Map();
+  const failed = [];
+  for (const line of tailLines(transcriptPath, FAILED_TAIL_BYTES)) {
+    if (!line.includes('tool_use') && !line.includes('is_error')) continue;
+    let e;
+    try { e = JSON.parse(line); } catch { continue; }
+    const content = e && e.message && e.message.content;
+    if (!Array.isArray(content)) continue;
+    for (const c of content) {
+      if (!c) continue;
+      if (c.type === 'tool_use') {
+        const i = c.input || {};
+        uses.set(c.id, { name: c.name, target: i.command || i.file_path || i.pattern || i.url || i.skill || '' });
+      } else if (c.type === 'tool_result' && c.is_error === true) {
+        const use = uses.get(c.tool_use_id) || { name: 'tool', target: '' };
+        const err = clip(resultText(c.content).trim().split('\n')[0], 120);
+        const target = use.target ? ` \`${clip(String(use.target).replace(/\s+/g, ' '), 100)}\`` : '';
+        failed.push(`${use.name}${target} → ${err || 'error'}`);
+      }
+    }
+  }
+  return failed.slice(-limit);
+}
+
 function modifiedFiles(root) {
   try {
     const { execSync } = require('child_process');
@@ -433,7 +578,12 @@ function modifiedFiles(root) {
   }
 }
 
-function buildHandoff({ p = getPaths(), input = {}, reason = 'compact', kind = 'auto', note = null } = {}) {
+/** Pure: order-preserving de-duplication. */
+function uniq(list) {
+  return [...new Set(list.filter(Boolean))];
+}
+
+function buildHandoff({ p = getPaths(), input = {}, reason = 'compact', kind = 'auto', note = null, failedNotes = [], notTried = [] } = {}) {
   const codeProject = isCodeProject(p.root);
   const run = findActiveRun(p);
   // Legacy workflows are a code-run concept; env leftovers must not turn a
@@ -450,6 +600,7 @@ function buildHandoff({ p = getPaths(), input = {}, reason = 'compact', kind = '
     name,
     title,
     session_id: sessionId,
+    worktree: realRoot(p.root),
     kind,
     saved_at: new Date().toISOString(),
     reason,
@@ -463,6 +614,12 @@ function buildHandoff({ p = getPaths(), input = {}, reason = 'compact', kind = '
     note,
     modified_files: codeProject ? modifiedFiles(p.root) : [],
     recent_prompts: recentUserPrompts(transcript),
+    // What the agent wrote down (`--tried-failed`) first, then the failed tool
+    // calls read from the transcript. `failed_notes` keeps the written part so
+    // an auto save can rebuild the list without losing it.
+    failed_notes: failedNotes,
+    tried_failed: uniq([...failedNotes, ...failedAttempts(transcript)]),
+    not_tried: notTried,
     // Pointers, not copies: each line carries the turn's uuid so the resuming
     // session can read that exact turn in the transcript instead of trusting a
     // summary of it. The index is derived — see hooks/lib/turn-index.cjs.
@@ -474,7 +631,7 @@ function buildHandoff({ p = getPaths(), input = {}, reason = 'compact', kind = '
 }
 
 function pruneHandoffs(p, nowMs = Date.now()) {
-  for (const h of listHandoffs(p)) {
+  for (const h of listHandoffs(p, { all: true })) {
     if (nowMs - new Date(h.saved_at).getTime() <= KEEP_MAX_AGE_MS) continue;
     removeHandoff(p, h.name);
   }
@@ -487,10 +644,10 @@ function removeHandoff(p, name) {
 }
 
 /** Save a handoff. Returns false when there is nothing worth resuming. */
-function saveHandoff({ input = {}, reason = 'compact', kind = 'auto', note = null } = {}) {
+function saveHandoff({ input = {}, reason = 'compact', kind = 'auto', note = null, failedNotes = [], notTried = [] } = {}) {
   try {
     const p = getPaths();
-    const handoff = buildHandoff({ p, input, reason, kind, note });
+    const handoff = buildHandoff({ p, input, reason, kind, note, failedNotes, notTried });
     if (!handoff.run && !handoff.workflow && !handoff.plan && !handoff.note &&
         !handoff.context.project_name && handoff.recent_prompts.length === 0 &&
         !handoff.session_id) {
@@ -498,10 +655,13 @@ function saveHandoff({ input = {}, reason = 'compact', kind = 'auto', note = nul
     }
     fs.mkdirSync(p.handoffsDir, { recursive: true });
     const prev = readJson(path.join(p.handoffsDir, `${handoff.name}.json`));
-    // An auto save must not erase the note of a manual handoff for this session.
+    // An auto save must not erase what a manual handoff of this session wrote.
     if (prev && prev.kind === 'manual' && kind === 'auto') {
       handoff.kind = 'manual';
       handoff.note = prev.note;
+      handoff.failed_notes = prev.failed_notes || [];
+      handoff.tried_failed = uniq([...handoff.failed_notes, ...handoff.tried_failed]);
+      handoff.not_tried = prev.not_tried || [];
     }
     fs.writeFileSync(path.join(p.handoffsDir, `${handoff.name}.json`), JSON.stringify(handoff, null, 2));
     fs.writeFileSync(path.join(p.handoffsDir, `${handoff.name}.md`), generateResumeContext(handoff) + '\n');
@@ -684,6 +844,19 @@ function generateResumeContext(handoff = {}) {
     lines.push('');
   }
 
+  // Always rendered: an empty section says "nothing recorded", which is itself
+  // information — without it a resumed session retries what already failed.
+  const failed = handoff.tried_failed || [];
+  lines.push('## Tried and failed — do not retry blindly');
+  if (failed.length) failed.forEach((f) => lines.push(`- ${f.replace(/\n+/g, ' ')}`));
+  else lines.push('- None recorded.');
+  lines.push('');
+  const notTried = handoff.not_tried || [];
+  lines.push('## Not tried yet');
+  if (notTried.length) notTried.forEach((f) => lines.push(`- ${f.replace(/\n+/g, ' ')}`));
+  else lines.push('- None recorded.');
+  lines.push('');
+
   lines.push('## How to continue');
   if (handoff.plan || planDocs.length) {
     lines.push("Re-read the project's plan above first and continue from where it stands — do not invent a new plan.");
@@ -721,13 +894,26 @@ function argValue(argv, flag) {
   return i >= 0 && i + 1 < argv.length ? argv[i + 1] : null;
 }
 
+/** Every value of a repeatable flag, in order. */
+function argValues(argv, flag) {
+  const out = [];
+  argv.forEach((a, i) => { if (a === flag && i + 1 < argv.length) out.push(argv[i + 1]); });
+  return out;
+}
+
 function main() {
   if (process.env.ARCHON_COMPACT_HANDOFF_DISABLED === 'true') return;
   const argv = process.argv.slice(2);
   const mode = argv[0] || 'stop';
 
   if (mode === '--save') {
-    const handoff = saveHandoff({ reason: 'manual', kind: 'manual', note: argValue(argv, '--note') });
+    const handoff = saveHandoff({
+      reason: 'manual',
+      kind: 'manual',
+      note: argValue(argv, '--note'),
+      failedNotes: argValues(argv, '--tried-failed'),
+      notTried: argValues(argv, '--not-tried'),
+    });
     if (!handoff) {
       process.stdout.write('Nothing to hand off (no session id, run, plan or prompts).\n');
       return;
@@ -797,7 +983,23 @@ function main() {
   // The index refreshes on every Stop, not only when a handoff is saved: it is
   // what makes the turns before this one reachable, and the turn that needed it
   // is always one that already happened.
-  refreshTurnIndex(p, resolveTranscript(input, { cwd: p.root }));
+  const transcript = resolveTranscript(input, { cwd: p.root });
+  refreshTurnIndex(p, transcript);
+
+  // Token-based /compact suggestion. Only a transcript THIS session named is
+  // measured — a discovered one may be another session's. The handoff is saved
+  // first, so the /compact the user then runs loses nothing.
+  const own = input.transcript_path || process.env.ARCHON_TRANSCRIPT_PATH || null;
+  const suggest = own ? compactSuggestion(p, input, own) : null;
+  if (suggest) {
+    const saved = saveHandoff({ input, reason: 'compact-suggest' });
+    const where = saved ? ` Handoff saved: .claude/handoffs/${saved.name}.md.` : '';
+    process.stdout.write(JSON.stringify({
+      systemMessage: `[Archon] Context ~${Math.round(suggest.tokens / 1000)}k tokens — run /compact at the next logical boundary.${where}`,
+    }));
+    return;
+  }
+
   const usage = readContextUsage(p);
   const threshold = Number(process.env.ARCHON_HANDOFF_THRESHOLD) || DEFAULT_THRESHOLD;
   if (shouldSaveOnStop({ usage, threshold, hasOpenWork: Boolean(findActiveRun(p)) })) {
@@ -811,6 +1013,9 @@ module.exports = {
   sessionTitle,
   shouldSaveOnStop,
   recentUserPrompts,
+  latestContextTokens,
+  compactBucket,
+  failedAttempts,
   resolveTranscript,
   refreshTurnIndex,
   appendTurnIndex,
