@@ -13,9 +13,11 @@
  *   - Read allowlist from agent's frontmatter `mcp_servers:` field
  *     (default: all MCPs allowed — backward-compat)
  *   - Block calls to disallowed MCPs (exit 2)
- *   - Block destructive SQL (DROP / TRUNCATE / ALTER … DROP / DELETE without
- *     WHERE) sent to a server whose name looks like a database (postgres,
- *     mysql, sqlite, supabase, …) — exit 2, audited as destructive_op_blocked.
+ *   - Block destructive SQL (DROP / TRUNCATE / ALTER … DROP / DELETE [FROM]
+ *     without a top-level WHERE, also inside dollar-quoted bodies and EXECUTE
+ *     literals) sent to a server whose name looks like a database (postgres,
+ *     mysql, sqlite, supabase, db, …) — exit 2, audited as
+ *     destructive_op_blocked. Arguments nested too deep to scan also block.
  *     ARCHON_DB_ALLOW_DESTRUCTIVE=1 lets it through.
  *   - Rate-limit ONLY servers named in plugin.json#mcp_rate_limits; any other
  *     MCP server (the user's own, another plugin's) is never counted or blocked.
@@ -161,40 +163,132 @@ function planCall(serverCounter, limits, now) {
 // A server counts as a database when its name contains one of these. Matching
 // the name rather than a fixed list keeps a user-added `my_postgres` or
 // `supabase` covered without configuration.
-const DB_SERVER_RE = /postgres|mysql|mariadb|sqlite|supabase|neon|planetscale|cockroach|mssql|sqlserver|duckdb|turso|libsql|oracle|redshift|snowflake|bigquery|(?:^|[-_])pg(?:[-_]|$)/i;
+// Short tokens (pg, db, d1) must stand alone between separators so `dbx`,
+// `adobe` or `d10` do not count.
+const DB_SERVER_RE = /postgres|mysql|mariadb|sqlite|supabase|neon|planetscale|cockroach|mssql|sqlserver|duckdb|turso|libsql|oracle|redshift|snowflake|bigquery|database|dbhub|clickhouse|mongo|(?:^|[-_.])(?:pg|db|d1)(?:[-_.]|$)/i;
 
 function isDbServer(server) {
   return DB_SERVER_RE.test(String(server || ''));
 }
 
 // Every string anywhere in the tool arguments — the SQL may sit under `sql`,
-// `query`, `statement` or deeper, depending on the server.
-function collectStrings(value, out = [], depth = 0) {
-  if (typeof value === 'string') out.push(value);
-  else if (value && typeof value === 'object' && depth < MAX_AUDIT_DEPTH) {
-    for (const v of Object.values(value)) collectStrings(v, out, depth + 1);
+// `query`, `statement` or deeper, depending on the server. `overflow` is set
+// when the payload nests deeper than the scan reaches: the caller fails closed
+// on it, because an unread string is an unchecked statement.
+function collectStrings(value, out = { strings: [], overflow: false }, depth = 0) {
+  if (typeof value === 'string') out.strings.push(value);
+  else if (value && typeof value === 'object') {
+    if (depth >= MAX_AUDIT_DEPTH) out.overflow = true;
+    else for (const v of Object.values(value)) collectStrings(v, out, depth + 1);
   }
   return out;
 }
 
-// One statement → is it destructive? Comments are stripped first so a leading
-// `/* … */` or a trailing `-- WHERE …` cannot hide or fake anything.
+// A literal right after one of these is SQL that the server will run.
+const EXEC_CONTEXT_RE = /\b(?:EXEC(?:UTE)?(?:\s+IMMEDIATE)?|sp_executesql)\s*\(?\s*N?$/i;
+const MAX_SQL_NESTING = 8;
+
+// One left-to-right pass over SQL text, so comments and quotes are seen in the
+// order the server sees them: a `--` inside a string is not a comment, and a
+// quote inside a comment opens no string. Returns the text with every comment
+// blanked and every literal reduced to an empty `''`, plus the bodies that are
+// themselves code — dollar-quoted bodies ($$…$$, $tag$…$tag$, the bodies of DO
+// blocks and functions) and string literals passed to EXECUTE / EXEC.
+// Backslash is NOT an escape: where a dialect does treat it as one, reading it
+// as a plain character only ever ends the literal earlier, which exposes more
+// text to the check, never less.
+function lexSql(text) {
+  let code = '';
+  const bodies = [];
+  let i = 0;
+  const n = text.length;
+  while (i < n) {
+    const c = text[i];
+    const next = text[i + 1];
+    if (c === '-' && next === '-') {
+      const end = text.indexOf('\n', i);
+      i = end < 0 ? n : end;
+      code += ' ';
+    } else if (c === '/' && next === '*') {
+      const end = text.indexOf('*/', i + 2);
+      i = end < 0 ? n : end + 2;
+      code += ' ';
+    } else if (c === '\'' || c === '"' || c === '`') {
+      let j = i + 1;
+      let body = '';
+      for (;;) {
+        if (j >= n) { j = -1; break; }
+        if (text[j] === c) {
+          if (text[j + 1] === c) { body += c; j += 2; continue; }
+          break;
+        }
+        body += text[j++];
+      }
+      if (j < 0) { code += c; i++; continue; } // unterminated: read on as code
+      if (c === '\'' && EXEC_CONTEXT_RE.test(code)) bodies.push(body);
+      code += c + c;
+      i = j + 1;
+    } else if (c === '$' && !/[A-Za-z0-9_$]/.test(text[i - 1] || '')) {
+      const tag = /^\$([A-Za-z_][A-Za-z0-9_]*)?\$/.exec(text.slice(i));
+      const end = tag ? text.indexOf(tag[0], i + tag[0].length) : -1;
+      if (end < 0) { code += c; i++; continue; }
+      bodies.push(text.slice(i + tag[0].length, end));
+      code += '\'\'';
+      i = end + tag[0].length;
+    } else {
+      code += c;
+      i++;
+    }
+  }
+  return { code, bodies };
+}
+
+// Parenthesised sub-expressions collapsed to `()`, so a WHERE inside a
+// subquery or RETURNING (…) cannot stand in for the DELETE's own WHERE.
+function collapseParens(s) {
+  let prev;
+  do { prev = s; s = s.replace(/\([^()]*\)/g, '()'); } while (s !== prev);
+  return s;
+}
+
+// One statement (comments and literals already removed) → destructive?
+// DELETE counts with or without FROM (`DELETE users` is valid MySQL / SQL
+// Server) when it starts the statement or follows a CTE's `)`; elsewhere
+// (`ON DELETE CASCADE`, `GRANT DELETE`) only `DELETE FROM` does.
 function isDestructiveStatement(stmt) {
   if (/^DROP\s/i.test(stmt) || /^TRUNCATE\s/i.test(stmt)) return true;
   if (/^ALTER\s[\s\S]*\bDROP\b/i.test(stmt)) return true;
-  const del = /\bDELETE\s+FROM\b/i.exec(stmt);
-  return !!del && !/\bWHERE\b/i.test(stmt.slice(del.index));
+  const flat = collapseParens(stmt);
+  const del = /\bDELETE\s+FROM\b/i.exec(flat) || /(?:^|\)\s*)DELETE\s/i.exec(flat);
+  return !!del && !/\bWHERE\b/i.test(flat.slice(del.index));
+}
+
+function findInSql(text, nesting) {
+  if (nesting > MAX_SQL_NESTING) return '[SQL nested too deeply to check]';
+  const { code, bodies } = lexSql(text);
+  // Block keywords also start a statement: `BEGIN DROP TABLE t; END` in a
+  // DO / function / MySQL trigger body, `IF … THEN DELETE …`.
+  for (const raw of code.split(/;|\b(?:BEGIN|THEN|ELSE|LOOP)\b/i)) {
+    const stmt = raw.replace(/\s+/g, ' ').trim();
+    if (stmt && isDestructiveStatement(stmt)) return stmt;
+  }
+  for (const body of bodies) {
+    const hit = findInSql(body, nesting + 1);
+    if (hit) return hit;
+  }
+  return null;
 }
 
 // The first destructive statement in the arguments, or null. Covers exactly:
-// DROP …, TRUNCATE …, ALTER … DROP …, DELETE FROM … with no WHERE after it.
+// DROP …, TRUNCATE …, ALTER … DROP …, DELETE [FROM] … with no top-level WHERE
+// after it — in the text itself, in dollar-quoted bodies and in literals handed
+// to EXECUTE. A payload too deeply nested to read is reported as a hit.
 function findDestructiveSql(toolInput) {
-  for (const text of collectStrings(toolInput)) {
-    const clean = text.replace(/--[^\n]*/g, ' ').replace(/\/\*[\s\S]*?\*\//g, ' ');
-    for (const raw of clean.split(';')) {
-      const stmt = raw.replace(/\s+/g, ' ').trim();
-      if (stmt && isDestructiveStatement(stmt)) return stmt;
-    }
+  const { strings, overflow } = collectStrings(toolInput);
+  if (overflow) return `[tool arguments nested deeper than ${MAX_AUDIT_DEPTH} levels — not checked]`;
+  for (const text of strings) {
+    const hit = findInSql(text, 0);
+    if (hit) return hit;
   }
   return null;
 }

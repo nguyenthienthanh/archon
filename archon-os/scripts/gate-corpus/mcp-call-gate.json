@@ -49,6 +49,20 @@
     { "id": "malformed-mcp-name", "expect": "should_allow", "reason": "unparseable name fails open",
       "payload": { "tool_name": "mcp__oops", "agent_name": "lead", "session_id": "S1", "tool_input": {} } },
     { "id": "architect-context7-via-claude-ai-connector", "expect": "should_allow", "reason": "same context7 service reached through the claude.ai connector name",
-      "payload": { "tool_name": "mcp__claude_ai_Context7__query-docs", "agent_name": "architect", "session_id": "S1", "tool_input": { "query": "x" } } }
+      "payload": { "tool_name": "mcp__claude_ai_Context7__query-docs", "agent_name": "architect", "session_id": "S1", "tool_input": { "query": "x" } } },
+    { "id": "sql-comment-marker-in-string", "expect": "should_block", "reason": "PR #86 review: '--' inside a literal hid the DROP after it",
+      "payload": { "tool_name": "mcp__supabase__execute_sql", "session_id": "S1", "tool_input": { "query": "SELECT '--'; DROP TABLE users" } } },
+    { "id": "sql-where-inside-string", "expect": "should_block", "reason": "PR #86 review: WHERE inside a RETURNING literal faked a scoped delete",
+      "payload": { "tool_name": "mcp__supabase__execute_sql", "session_id": "S1", "tool_input": { "query": "DELETE FROM users RETURNING 'WHERE'" } } },
+    { "id": "sql-delete-without-from", "expect": "should_block", "reason": "PR #86 review: DELETE users (MySQL / SQL Server) skipped",
+      "payload": { "tool_name": "mcp__mysql__query", "session_id": "S1", "tool_input": { "sql": "DELETE users" } } },
+    { "id": "sql-do-block-execute", "expect": "should_block", "reason": "PR #86 review: DROP inside a DO $$ … EXECUTE '…' $$ body",
+      "payload": { "tool_name": "mcp__postgres__query", "session_id": "S1", "tool_input": { "sql": "DO $$ BEGIN EXECUTE 'DROP TABLE t'; END $$" } } },
+    { "id": "sql-generic-db-server-name", "expect": "should_block", "reason": "PR #86 review: a server named just 'db' was not treated as a database",
+      "payload": { "tool_name": "mcp__db__query", "session_id": "S1", "tool_input": { "sql": "TRUNCATE logs" } } },
+    { "id": "sql-literal-mentions-drop", "expect": "should_allow", "reason": "a string literal that mentions DROP is data, not a statement",
+      "payload": { "tool_name": "mcp__supabase__execute_sql", "session_id": "S1", "tool_input": { "query": "SELECT '--; DROP TABLE users' AS note" } } },
+    { "id": "sql-on-delete-cascade", "expect": "should_allow", "reason": "ON DELETE CASCADE in DDL is not a DELETE statement",
+      "payload": { "tool_name": "mcp__postgres__query", "session_id": "S1", "tool_input": { "sql": "CREATE TABLE c (p int REFERENCES p(id) ON DELETE CASCADE)" } } }
   ]
 }

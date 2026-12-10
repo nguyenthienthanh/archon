@@ -69,6 +69,55 @@ describe('findDestructiveSql', () => {
   it('returns the offending statement', () => {
     expect(findDestructiveSql({ sql: 'SELECT 1; drop table users' })).toMatch(/drop table users/i);
   });
+
+  // Review of PR #86: comments were stripped before strings, so a comment
+  // marker inside a string literal swallowed the real statement after it.
+  it.each([
+    ["SELECT '--'; DROP TABLE users"],
+    ["SELECT '/*'; DROP TABLE users; SELECT '*/'"],
+    ["DELETE FROM users RETURNING 'WHERE'"],
+    ['DELETE FROM users WHERE"x"=1 OR 1=1; DELETE users'],
+    ['DELETE users'],
+    ['delete LOW_PRIORITY from users'],
+    ['DELETE t1 FROM t1 JOIN t2 ON t1.id = t2.id'],
+    ['DELETE FROM users RETURNING (SELECT 1 FROM x WHERE true)'],
+    ["DO $$ BEGIN EXECUTE 'DROP TABLE t'; END $$"],
+    ['DO $body$ BEGIN DROP TABLE t; END $body$'],
+    ["EXECUTE 'DROP TABLE ' || quote_ident(t)"],
+    ["EXEC('TRUNCATE TABLE logs')"],
+    ["SELECT 1 -- it's a note\n; DROP TABLE users"],
+    ["SELECT \"--\"; DROP TABLE users"],
+  ])('flags quote/comment bypass %j', (sql) => {
+    expect(findDestructiveSql({ sql })).not.toBeNull();
+  });
+
+  it.each([
+    // A dollar-quoted body is scanned as code (it is usually a DO / function
+    // body that runs), so `SELECT $$DROP …$$` is a false positive we accept.
+    ["SELECT '--; DROP TABLE users' AS note"],
+    ["DELETE FROM users WHERE name = 'it''s; DROP'"],
+    ['CREATE TABLE c (p int REFERENCES p(id) ON DELETE CASCADE)'],
+    ['GRANT DELETE ON users TO app'],
+    ['DELETE FROM t WHERE id IN (SELECT id FROM s)'],
+    ['SELECT $1::int'],
+  ])('still passes %j', (sql) => {
+    expect(findDestructiveSql({ sql })).toBeNull();
+  });
+
+  it('fails closed on a payload nested deeper than the scan limit', () => {
+    let v = 'DROP TABLE users';
+    for (let i = 0; i < 40; i++) v = { n: v };
+    expect(findDestructiveSql(v)).not.toBeNull();
+    let harmless = 'SELECT 1';
+    for (let i = 0; i < 40; i++) harmless = { n: harmless };
+    expect(findDestructiveSql(harmless)).not.toBeNull();
+  });
+});
+
+describe('isDbServer — generic database names', () => {
+  it.each(['database', 'my-database', 'db', 'my_db', 'db-prod', 'dbhub', 'cloudflare_d1', 'd1',
+    'clickhouse', 'mongodb', 'mongo'])('%s is a database server', (s) => expect(isDbServer(s)).toBe(true));
+  it.each(['dbx', 'adobe', 'd10', 'feedback', 'sandbox'])('%s is not', (s) => expect(isDbServer(s)).toBe(false));
 });
 
 describe('mcp-call-gate — destructive SQL, end to end', () => {

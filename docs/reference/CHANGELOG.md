@@ -21,6 +21,13 @@ All notable changes to Archon OS will be documented in this file.
   `ARCHON_DB_ALLOW_DESTRUCTIVE=1` lets it through. The rule now states exactly that, and what is
   not enforced (writes, `GRANT`, redis); the DB allowlist, read-only default and `--allow-write`
   it described never existed.
+- **Destructive-SQL check reads SQL the way the server does.** Comments were stripped before
+  string literals, so `SELECT '--'; DROP TABLE users` hid the DROP and `RETURNING 'WHERE'` faked a
+  scoped delete. One left-to-right lexer now blanks comments and literals together; dollar-quoted
+  bodies (`DO $$ … $$`) and literals passed to `EXECUTE` / `EXEC` are checked as SQL; `DELETE users`
+  (no `FROM`) and a WHERE only inside a subquery count as unscoped; arguments nested deeper than
+  32 levels block. Servers named `database`, `db`, `d1`, `dbhub`, `clickhouse`, `mongo…` count as
+  databases (`dbx`, `d10` do not).
 - **Conflict detection is L1 only, and says so.** `check-l2-syntactic.sh` never ran (L1 always
   reports confidence 1.0; L2 ran only below 0.95) and, run by hand, compared a file's symbols
   with themselves. Deleted, with the claims in the manifests, skill and reference docs.
