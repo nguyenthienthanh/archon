@@ -290,7 +290,71 @@ function getCacheStaleness(cache, dir = '.') {
   };
 }
 
+/**
+ * Detect test infrastructure in the cwd. Caller: scripts/quality/rubric.cjs (repo profile).
+ */
+function detectTestInfra() {
+  const infra = {
+    hasTests: false,
+    framework: null,
+    configFile: null,
+    testDirs: []
+  };
+
+  const testDirs = ['tests', 'test', '__tests__', 'spec', 'specs'];
+  for (const dir of testDirs) {
+    if (fs.existsSync(dir) && fs.statSync(dir).isDirectory()) {
+      infra.testDirs.push(dir);
+      infra.hasTests = true;
+    }
+  }
+
+  const testConfigs = [
+    { file: 'vitest.config.ts', framework: 'vitest' },
+    { file: 'vitest.config.js', framework: 'vitest' },
+    { file: 'jest.config.js', framework: 'jest' },
+    { file: 'jest.config.ts', framework: 'jest' },
+    { file: 'jest.config.json', framework: 'jest' },
+    { file: 'cypress.config.js', framework: 'cypress' },
+    { file: 'cypress.config.ts', framework: 'cypress' },
+    { file: 'playwright.config.ts', framework: 'playwright' },
+    { file: 'phpunit.xml', framework: 'phpunit' },
+    { file: 'phpunit.xml.dist', framework: 'phpunit' },
+    { file: 'pytest.ini', framework: 'pytest' },
+    { file: 'setup.cfg', framework: 'pytest' },
+    { file: 'pyproject.toml', framework: 'pytest' }
+  ];
+
+  for (const { file, framework } of testConfigs) {
+    if (fs.existsSync(file)) {
+      infra.hasTests = true;
+      infra.framework = framework;
+      infra.configFile = file;
+      break;
+    }
+  }
+
+  if (fs.existsSync('package.json')) {
+    try {
+      const pkg = JSON.parse(fs.readFileSync('package.json', 'utf8'));
+      if (pkg.scripts && pkg.scripts.test) {
+        infra.hasTests = true;
+        if (!infra.framework) {
+          const testScript = pkg.scripts.test;
+          if (testScript.includes('vitest')) infra.framework = 'vitest';
+          else if (testScript.includes('jest')) infra.framework = 'jest';
+          else if (testScript.includes('mocha')) infra.framework = 'mocha';
+          else if (testScript.includes('ava')) infra.framework = 'ava';
+        }
+      }
+    } catch (e) { /* ignore */ }
+  }
+
+  return infra;
+}
+
 module.exports = {
+  detectTestInfra,
   getProjectName,
   getDetectionPath,
   getGitHead,

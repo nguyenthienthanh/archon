@@ -254,4 +254,9 @@ function main(argv) {
 }
 
 // exitCode, not process.exit(): exit() can cut stdout at the 64 KB pipe buffer.
-process.exitCode = main(process.argv);
+if (require.main === module) {
+  process.exitCode = main(process.argv);
+} else {
+  // rubric.cjs reuses the one definition of "a test file".
+  module.exports = { TEST_PATH };
+}

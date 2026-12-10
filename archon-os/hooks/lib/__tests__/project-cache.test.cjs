@@ -40,14 +40,15 @@ function rmTmp(dir) {
 }
 
 describe('project-cache: API surface', () => {
-  // Only what real callers use (hooks/session-start.cjs, scripts/context-snapshot.cjs)
-  // plus isCacheValid/CACHE_SCHEMA_VERSION, which getCacheStaleness is built on.
-  // The old detect/save/workspace API had no caller and was removed.
+  // Only what real callers use (hooks/session-start.cjs, scripts/context-snapshot.cjs,
+  // scripts/quality/rubric.cjs → detectTestInfra) plus isCacheValid/CACHE_SCHEMA_VERSION,
+  // which getCacheStaleness is built on. The old detect/save/workspace API had no caller.
   test('exports exactly the functions real callers use', () => {
     expect(Object.keys(cache).sort()).toEqual([
       'CACHE_SCHEMA_VERSION',
       'PROJECT_CONTEXTS_DIR',
       'calculateContentHash',
+      'detectTestInfra',
       'getCacheStaleness',
       'getDetectionPath',
       'getGitHead',

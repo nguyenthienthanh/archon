@@ -73,6 +73,23 @@ All notable changes to Archon OS will be documented in this file.
 - **One-time migration**: the first SessionEnd in a project imports `.claude/cache/auto-learn-cache.json`, `.claude/cache/learned-patterns.md` and `.claude/learning/patterns.json` (idempotent; marked in `.claude/instincts/.state.json`). The old cache files are left on disk, unread.
 - **Removed**: `auto-learn.cjs`, `smart-learn.cjs`, `workflow-edit-learn.cjs`, `feedback-capture.cjs` (hooks 52 → 49). Dropped on purpose: smart-learn's "patterns" were inferred from the model's own successful writes and commands, not from the user (migrated at the lowest confidence, never loaded unless confirmed); feedback-capture never fired (it keyed on a `source: "assistant"` payload field Claude Code does not send); approvals and the Supabase copy of auto-learn feedback are no longer recorded. Workflow events and session metrics still go through `lib/learning.cjs` as before.
 
+### Sprint Contract as a rubric file
+
+- **`scripts/quality/rubric.cjs`** (`profile` · `build` · `freeze` · `eval`, zero model calls) writes the deep-flow
+  Sprint Contract to `.claude/logs/runs/<run-id>/rubric.json`: at most 8 pass/fail items, at most 3 of them judged
+  questions, each with a `provenance`; items without one are dropped and reported. Command items come from the
+  repo's `docs/QC_RUBRIC.md` when it has one (exit-coded BLOCK rows, provenance `qc-rubric:<ID>`), then from the
+  repo profile (test, lint, typecheck, preflight secret scan). Judged items come from the task's acceptance
+  criteria. One optional goal question at Phase 1, default `none`, never blocks.
+- **`eval`** runs the command items and hands judged items to the existing `independent-verifier` in its
+  `blind_input` shape. **`freeze`** stores sha256 of the rubric and of the test files it points to; a change
+  after the gate fails with `rubric_or_tests_changed_after_freeze`.
+- **`run-orchestrator`**: details live in the new on-demand `flows/rubric.md`; `SKILL.md` gained one table row.
+- **`scripts/quality/rubric-ab.cjs`**: A/B harness (rubric / placebo / none) with a 3-task stub corpus. Dry run by
+  default (no model call); `--run` executes. No benefit is claimed until it has been run.
+- `hooks/lib/project-cache.cjs` now exports `detectTestInfra`; `scripts/quality/diff-smells.cjs` exports
+  `TEST_PATH` and only runs its CLI when executed directly.
+
 ## [4.0.0-alpha.7] - 2026-12-09 (Safer gates, 3x fewer hook processes, /run sized before it loads)
 
 ### Security
