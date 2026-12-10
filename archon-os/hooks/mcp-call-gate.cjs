@@ -263,6 +263,7 @@ function saveSessionCounters(sessionId, counters, now) {
 // ---------- audit appender ----------
 
 function appendAudit(agentName, parsed, toolInput, extra) {
+  require('./lib/gate-ledger.cjs').recordGateHit('mcp-call-gate', extra.blocked && extra.reason, { agent: agentName, mcp: parsed.server, method: parsed.method, input: toolInput });
   if (process.env.ARCHON_MCP_AUDIT_DISABLED === 'true') return;
 
   const entry = {
