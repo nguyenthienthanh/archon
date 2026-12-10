@@ -97,6 +97,9 @@ All notable changes to Archon OS will be documented in this file.
 - **`eval`** runs the command items and hands judged items to the existing `independent-verifier` in its
   `blind_input` shape. **`freeze`** stores sha256 of the rubric and of the test files it points to; a change
   after the gate fails with `rubric_or_tests_changed_after_freeze`.
+- **`eval` refuses a rubric that was never frozen** (`reason: rubric_not_frozen`, exit 1, nothing
+  runs) unless `--allow-unfrozen` is passed to dry-run a draft. Before, an unfrozen rubric was
+  evaluated whenever `--expect-sha` was left out, so the anti-gaming hash could be skipped.
 - **`run-orchestrator`**: details live in the new on-demand `flows/rubric.md`; `SKILL.md` gained one table row.
 - **`scripts/quality/rubric-ab.cjs`**: A/B harness (rubric / placebo / none) with a 3-task stub corpus. Dry run by
   default (no model call); `--run` executes. No benefit is claimed until it has been run.

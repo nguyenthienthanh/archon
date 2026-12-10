@@ -24,6 +24,7 @@ Re-freeze with the test files Phase 2 wrote: `node "$R" freeze <rubric.json> --f
 node "$R" eval .claude/logs/runs/<run-id>/rubric.json --expect-sha <run-state.json#rubric.sha256>
 ```
 
+- `fail` with `reason: rubric_not_frozen` → the rubric never went through the gate (step 1.5 was skipped). Go back to the Phase 1 gate; `--allow-unfrozen` exists only to dry-run a draft before the gate, never in Phase 4 or 5.
 - `fail` with `reason: rubric_or_tests_changed_after_freeze` → stop and show `changed`. Ask the user: revert, or approve the change (= back through the gate: freeze, record sha). Never re-freeze silently.
 - `fail` → a check item failed. Fix the code; never the rubric or the test. Phase 4 does not advance.
 - `judged_pending` → every check passed. Grade each judged item below; then Phase 4 may advance.

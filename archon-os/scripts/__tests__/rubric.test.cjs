@@ -218,13 +218,33 @@ function rubricFile(dir, items) {
 }
 
 describe('rubric eval', () => {
+  // Review of PR #86: an unfrozen rubric was evaluated as if it had passed
+  // the gate. The tests below that evaluate draft rubrics opt in explicitly.
+  it('refuses a rubric that was never frozen, runs nothing, exits 1', () => {
+    const dir = makeRepo(NODE_REPO);
+    const marker = path.join(dir, 'ran');
+    const file = rubricFile(dir, [{ id: 'R1', check: `touch ${marker}`, provenance: 'user-edit' }]);
+    const r = run(['eval', file, '--root', dir]);
+    expect(r.status).toBe(1);
+    expect(r.out).toMatchObject({ status: 'fail', reason: 'rubric_not_frozen', frozen: false, items: [] });
+    expect(r.stderr).toMatch(/not frozen.*freeze.*--allow-unfrozen/s);
+    expect(fs.existsSync(marker)).toBe(false);
+  });
+
+  it('--allow-unfrozen evaluates a draft rubric', () => {
+    const dir = makeRepo(NODE_REPO);
+    const r = run(['eval', rubricFile(dir, [{ id: 'R1', check: 'true', provenance: 'user-edit' }]), '--root', dir, '--allow-unfrozen']);
+    expect(r.status).toBe(0);
+    expect(r.out).toMatchObject({ status: 'pass', frozen: false });
+  });
+
   it('runs check items (exit 0 = pass) and exits 1 when one fails', () => {
     const dir = makeRepo(NODE_REPO);
     const file = rubricFile(dir, [
       { id: 'R1', check: 'true', provenance: 'user-edit' },
       { id: 'R2', check: 'exit 3', provenance: 'user-edit' },
     ]);
-    const r = run(['eval', file, '--root', dir]);
+    const r = run(['eval', file, '--root', dir, '--allow-unfrozen']);
     expect(r.status).toBe(1);
     expect(r.out.status).toBe('fail');
     expect(r.out.items.map((i) => i.result)).toEqual(['pass', 'fail']);
@@ -237,7 +257,7 @@ describe('rubric eval', () => {
       { id: 'R1', check: 'true', provenance: 'user-edit' },
       { id: 'R2', judged: 'Does the error message name the field?', provenance: 'task-text:AC1' },
     ]);
-    const r = run(['eval', file, '--root', dir]);
+    const r = run(['eval', file, '--root', dir, '--allow-unfrozen']);
     expect(r.status).toBe(0);
     expect(r.out.status).toBe('judged_pending');
     const judged = r.out.items.find((i) => i.id === 'R2');
@@ -251,7 +271,7 @@ describe('rubric eval', () => {
   it('the claim feeds verify-claim --gate unchanged', () => {
     const dir = makeRepo(NODE_REPO);
     const file = rubricFile(dir, [{ id: 'R1', judged: 'Is the flag documented?', provenance: 'user-goal:docs-updated' }]);
-    const claim = run(['eval', file, '--root', dir]).out.items[0].claim;
+    const claim = run(['eval', file, '--root', dir, '--allow-unfrozen']).out.items[0].claim;
     const gate = spawnSync('node', [path.join(__dirname, '../verify-claim.cjs'), '--gate', '--json'], { input: JSON.stringify(claim), encoding: 'utf8' });
     expect(gate.status === 0 || gate.status === 1).toBe(true);
     expect(JSON.parse(gate.stdout).blind_input.claim_under_test).toBe(claim.conclusion);
@@ -259,7 +279,7 @@ describe('rubric eval', () => {
 
   it('an empty rubric passes with nothing to run', () => {
     const dir = makeRepo(NODE_REPO);
-    const r = run(['eval', rubricFile(dir, []), '--root', dir]);
+    const r = run(['eval', rubricFile(dir, []), '--root', dir, '--allow-unfrozen']);
     expect(r.status).toBe(0);
     expect(r.out.status).toBe('pass');
     expect(r.out.items).toEqual([]);

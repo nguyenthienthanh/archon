@@ -21,10 +21,12 @@
  *   rubric.cjs profile [--root <dir>]
  *   rubric.cjs build --task <text> [--goal <id>] [--items <file>] [--out <file>] [--root <dir>]
  *   rubric.cjs freeze <rubric.json> [--files a,b] [--root <dir>]
- *   rubric.cjs eval <rubric.json> [--observation-file <f>] [--expect-sha <sha>] [--root <dir>]
+ *   rubric.cjs eval <rubric.json> [--observation-file <f>] [--expect-sha <sha>] [--allow-unfrozen] [--root <dir>]
  *
  * freeze stores sha256 of the rubric and of the test files it points to. eval refuses to run a
- * rubric whose hash moved since: status fail, reason rubric_or_tests_changed_after_freeze.
+ * rubric whose hash moved since: status fail, reason rubric_or_tests_changed_after_freeze. It
+ * also refuses a rubric that was never frozen (reason rubric_not_frozen, exit 1) unless
+ * --allow-unfrozen is passed — for evaluating a draft before the gate.
  * Going back through the gate = freeze again.
  *
  * Exit: 0 ok | 1 eval failed | 2 usage error
@@ -49,6 +51,7 @@ const SECRET_SCAN = path.join(__dirname, '..', 'preflight', 'check-secret-patter
 const CHECK_TIMEOUT_MS = 10 * 60 * 1000;
 const OUTPUT_TAIL_CHARS = 2000;
 const CHANGED_REASON = 'rubric_or_tests_changed_after_freeze';
+const NOT_FROZEN_REASON = 'rubric_not_frozen';
 
 const LANGUAGE_BY_EXT = {
   '.js': 'javascript', '.cjs': 'javascript', '.mjs': 'javascript', '.jsx': 'javascript',
@@ -350,8 +353,13 @@ function defaultObservation(root) {
   } catch { return ''; }
 }
 
-function evalRubric(rubric, { root, observation, expectSha }) {
+function evalRubric(rubric, { root, observation, expectSha, allowUnfrozen = false }) {
   const frozen = Boolean(rubric.freeze);
+  // A rubric that never went through the gate has nothing to hold it to: its
+  // items could have been edited to pass. Refused unless the caller opts in.
+  if (!frozen && !allowUnfrozen) {
+    return { frozen, status: 'fail', reason: NOT_FROZEN_REASON, changed: [], items: [] };
+  }
   const changed = [];
   if (frozen) {
     const actual = sha256(hashedBody(rubric));
@@ -400,13 +408,18 @@ const USAGE = `Usage:
   rubric.cjs profile [--root <dir>]
   rubric.cjs build --task <text> [--goal <id>] [--items <file>] [--out <file>] [--root <dir>]
   rubric.cjs freeze <rubric.json> [--files a,b] [--root <dir>]
-  rubric.cjs eval <rubric.json> [--observation-file <f>] [--expect-sha <sha>] [--root <dir>]`;
+  rubric.cjs eval <rubric.json> [--observation-file <f>] [--expect-sha <sha>] [--allow-unfrozen] [--root <dir>]`;
+
+// Flags that take no value.
+const BOOLEAN_FLAGS = new Set(['--allow-unfrozen']);
 
 function parseArgs(args) {
   const flags = {};
   const positional = [];
   for (let i = 0; i < args.length; i++) {
-    if (args[i].startsWith('--')) {
+    if (BOOLEAN_FLAGS.has(args[i])) {
+      flags[args[i].slice(2)] = true;
+    } else if (args[i].startsWith('--')) {
       const value = args[i + 1];
       if (value === undefined || value.startsWith('--')) throw new UsageError(`${args[i]} needs a value`);
       flags[args[i].slice(2)] = value;
@@ -466,7 +479,13 @@ function main(argv) {
         observation = readText(flags['observation-file']);
         if (observation === null) throw new UsageError(`cannot read ${flags['observation-file']}`);
       }
-      const result = evalRubric(rubric, { root, observation, expectSha: flags['expect-sha'] });
+      const result = evalRubric(rubric, {
+        root, observation, expectSha: flags['expect-sha'], allowUnfrozen: flags['allow-unfrozen'] === true,
+      });
+      if (result.reason === NOT_FROZEN_REASON) {
+        console.error(`rubric: ${positional[0]} is not frozen — run \`rubric.cjs freeze\` at the gate first, `
+          + 'or pass --allow-unfrozen to evaluate a draft. Nothing was run.');
+      }
       print(result);
       return result.status === 'fail' ? 1 : 0;
     }
