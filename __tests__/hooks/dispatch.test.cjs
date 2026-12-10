@@ -484,6 +484,8 @@ describe("the blocking PreToolUse chain as registered in hooks.json", () => {
         HOME: project,
         CLAUDE_PLUGIN_ROOT: path.join(__dirname, "..", "..", "archon-os"),
         CLAUDE_PROJECT_DIR: project,
+        // strict runs every member, the opt-in project reminder included.
+        ARCHON_HOOK_PROFILE: "strict",
       },
       timeout: 30000,
     });
@@ -533,7 +535,8 @@ describe("built-ins", () => {
     fs.rmSync(project, { recursive: true, force: true });
   });
   const inProject = (specs, name) =>
-    run(specs, { stdin: JSON.stringify({ tool_name: name }), env: { ARCHON_PROJECT_ROOT: project } });
+    // project-context-reminder is strict-only (hooks/hook-profiles.json).
+    run(specs, { stdin: JSON.stringify({ tool_name: name }), env: { ARCHON_PROJECT_ROOT: project, ARCHON_HOOK_PROFILE: "strict" } });
 
   it(":project-context-reminder names the command that exists", () => {
     const r = inProject([":project-context-reminder+@Write|Edit"], "Write");

@@ -306,7 +306,9 @@ ARCHON_PROMPT_LOGGING=false      # Skip prompt metadata logging
 ARCHON_LEARNING_ENABLED=false    # Skip all learning hooks
 ```
 
-Or disable at the source by editing `archon-os/hooks/hooks.json` (comment out the matcher).
+Or switch any hook off by id, or run only the gates, without editing `hooks.json`:
+`ARCHON_DISABLED_HOOKS=auto-test-runner,lint-autofix` · `ARCHON_HOOK_PROFILE=minimal`
+(see [Environment Variables in hooks/README.md](../../archon-os/hooks/README.md#-environment-variables-available-in-hooks)).
 
 Full hook list: [hooks/README.md](../../archon-os/hooks/README.md).
 </details>

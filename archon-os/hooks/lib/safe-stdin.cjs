@@ -94,11 +94,89 @@ function readStdinSafely() {
 
   if (!canRead) return '';
 
+  const { text, oversized } = readFdBounded(0);
+  if (oversized) exitOversized();
+  return text.trim();
+}
+
+/**
+ * The most a hook reads from stdin. A Write of a large file arrives as one
+ * payload holding the whole file; no hook needs more than this to decide, and
+ * reading it whole costs memory and time on every such tool call.
+ * ARCHON_HOOK_INPUT_MAX_BYTES overrides it (a positive integer).
+ */
+const MAX_STDIN_BYTES = 1024 * 1024;
+
+function maxStdinBytes(env = process.env) {
+  const n = Number(env.ARCHON_HOOK_INPUT_MAX_BYTES);
+  return Number.isSafeInteger(n) && n > 0 ? n : MAX_STDIN_BYTES;
+}
+
+/**
+ * Read `fd` to EOF, but stop once it holds more than the cap. The same loop
+ * readFileSync runs for a pipe, with a ceiling; a read error ends it the way
+ * readFileSync's catch used to (empty text).
+ *
+ * @returns {{text: string, oversized: boolean}}
+ */
+function readFdBounded(fd, max = maxStdinBytes()) {
+  const chunks = [];
+  let total = 0;
+  const buf = Buffer.alloc(64 * 1024);
   try {
-    return fs.readFileSync(0, 'utf-8').trim();
+    for (;;) {
+      const n = fs.readSync(fd, buf, 0, buf.length, null);
+      if (n === 0) break;
+      total += n;
+      if (total > max) return { text: '', oversized: true };
+      chunks.push(Buffer.from(buf.subarray(0, n)));
+    }
   } catch {
-    // Even with canRead===true, the read can fail (EOF on empty pipe, etc).
-    return '';
+    return { text: '', oversized: false };
+  }
+  return { text: Buffer.concat(chunks).toString('utf-8'), oversized: false };
+}
+
+/** NDJSON on stderr, only under HOOK_LOG_LEVEL=debug (hooks stay quiet otherwise). */
+function debugRecord(scope, msg, meta) {
+  if (String(process.env.HOOK_LOG_LEVEL || '').toLowerCase() !== 'debug') return;
+  try {
+    fs.writeSync(2, JSON.stringify({ ts: new Date().toISOString(), scope, level: 'debug', msg, meta }) + '\n');
+  } catch { /* stderr gone */ }
+}
+
+/**
+ * An oversized payload ends the hook: exit 0, nothing on stdout, one debug
+ * record. `exit` is injectable because the dispatcher has to bypass its own
+ * process.exit interceptor.
+ *
+ * Exception: a fail-closed gate (hook-profiles.json `failClosed`) cannot
+ * inspect what it did not read, so it refuses the call — exit 2 with the
+ * reason on stderr — instead of letting a > 1 MB Write skip every check.
+ * `failClosed` defaults to the running script's own entry; the dispatcher
+ * passes it explicitly for its chain.
+ */
+function exitOversized(exit = (code) => process.exit(code), failClosed = scriptIsFailClosed()) {
+  debugRecord('safe-stdin', 'stdin_oversized', { max: maxStdinBytes(), failClosed });
+  if (failClosed) {
+    try {
+      process.stderr.write(
+        `Archon: tool input is larger than ${maxStdinBytes()} bytes, so the safety gates could not inspect it; ` +
+        'the call is blocked. Split the change, or raise ARCHON_HOOK_INPUT_MAX_BYTES.\n'
+      );
+    } catch { /* stderr gone */ }
+    exit(2);
+    return;
+  }
+  exit(0);
+}
+
+function scriptIsFailClosed() {
+  try {
+    const { isFailClosed, hookIdOf } = require('./hook-flags.cjs');
+    return Boolean(process.argv[1]) && isFailClosed(hookIdOf(process.argv[1]));
+  } catch {
+    return false;
   }
 }
 
@@ -179,10 +257,87 @@ function installWatchdog(ms, code = 0) {
   return t;
 }
 
+/**
+ * Keep a hook process from outliving whatever started it (idea from ECC's
+ * hook-watchdog.js). Exits 0 when
+ *   - the parent is gone: re-parented (POSIX) or its pid no longer exists —
+ *     polled every PARENT_POLL_MS; or
+ *   - the hard deadline passes: ARCHON_HOOK_DEADLINE_MS, default
+ *     DEFAULT_HOOK_DEADLINE_MS (10 min), far above any
+ *     timeout hooks.json sets (the hook-fanout suite caps those at 120 s), so
+ *     it only cuts a hook nobody is waiting for any more — async ones included.
+ * Both timers are unref'd: a finished hook is never held open by them.
+ * Installed by the two runners (dispatch.cjs, lib/run-hook.cjs), not by hooks.
+ *
+ * Every collaborator is injectable for tests. Returns disarm().
+ */
+const DEFAULT_HOOK_DEADLINE_MS = 600000;
+const PARENT_POLL_MS = 2000;
+
+function isProcessAlive(pid) {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (err) {
+    return err.code === 'EPERM'; // exists, belongs to someone else
+  }
+}
+
+function installHookWatchdog(options = {}) {
+  const {
+    env = process.env,
+    getPpid = () => process.ppid,
+    isAlive = isProcessAlive,
+    exit = (code) => process.exit(code),
+    setTimer = setTimeout,
+    setRepeating = setInterval,
+    clearTimer = clearTimeout,
+    clearRepeating = clearInterval,
+    pollMs = PARENT_POLL_MS,
+  } = options;
+
+  const configured = Number(env.ARCHON_HOOK_DEADLINE_MS);
+  const deadlineMs = Number.isSafeInteger(configured) && configured > 0 ? configured : DEFAULT_HOOK_DEADLINE_MS;
+  const startPpid = getPpid();
+  let armed = true;
+  let deadline = null;
+  let poll = null;
+
+  const disarm = () => {
+    armed = false;
+    if (deadline) clearTimer(deadline);
+    if (poll) clearRepeating(poll);
+  };
+  const fire = (reason) => {
+    if (!armed) return;
+    disarm();
+    debugRecord('safe-stdin.watchdog', 'hook_watchdog_exit', { reason });
+    exit(0);
+  };
+
+  deadline = setTimer(() => fire('deadline'), deadlineMs);
+  if (deadline && typeof deadline.unref === 'function') deadline.unref();
+
+  // ppid 1 (or none): already orphaned when we started, nothing to watch.
+  if (Number.isInteger(startPpid) && startPpid > 1) {
+    poll = setRepeating(() => {
+      if (getPpid() !== startPpid || !isAlive(startPpid)) fire('parent_gone');
+    }, pollMs);
+    if (poll && typeof poll.unref === 'function') poll.unref();
+  }
+  return disarm;
+}
+
 module.exports = {
   readStdinSafely,
   parseStdinJson,
   readPromptFromStdin,
   installWatchdog,
   watchdogRecord,
+  MAX_STDIN_BYTES,
+  maxStdinBytes,
+  readFdBounded,
+  exitOversized,
+  installHookWatchdog,
+  DEFAULT_HOOK_DEADLINE_MS,
 };

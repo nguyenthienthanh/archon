@@ -7,7 +7,7 @@
     "commands": 26,
     "hooks": 49,
     "mcpServers": { "total": 6, "enabled": 6 },
-    "scripts": 112,
+    "scripts": 120,
     "registeredAgentFiles": 16,
     "registeredCommandFiles": 26
   },
@@ -21,14 +21,14 @@
     "overheadPercent": 1,
     "runCost": {
       "quick": { "chars": 3148, "tokens": 787 },
-      "standard": { "chars": 17465, "tokens": 4366 },
-      "deep": { "chars": 34910, "tokens": 8727 }
+      "standard": { "chars": 17551, "tokens": 4387 },
+      "deep": { "chars": 35482, "tokens": 8870 }
     }
   },
   "codebase": {
-    "cjsLines": 32947,
-    "mdLines": 24129,
-    "shLines": 12792,
-    "totalFiles": 485
+    "cjsLines": 35505,
+    "mdLines": 24241,
+    "shLines": 12797,
+    "totalFiles": 506
   }
 }

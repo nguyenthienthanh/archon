@@ -12,6 +12,11 @@
  *   - Aggregates tool-call counts + crude byte/token estimates per session
  *   - Warns at 50/70/85% of a configurable budget (ARCHON_TOKEN_BUDGET, default
  *     200K — set to 1000000 for Sonnet-4.5 1M contexts)
+ *   - Warns when the same call (tool + normalized input) repeats LOOP_REPEAT
+ *     times in a row, and when the session modifies more than
+ *     MAX_DISTINCT_FILES distinct files
+ *   - Every warning goes to the model as hookSpecificOutput.additionalContext,
+ *     once per threshold per session; with nothing to say it prints nothing
  *   - Writes session metrics to .claude/metrics/sessions/ for the dashboard
  *   - NEVER displays % numbers as if they were real API counts — the warning
  *     copy says "approx" so users know it's a heuristic
@@ -60,6 +65,15 @@ const TOKEN_COSTS = {
   default: 200,    // Other tools
 };
 
+// Loop and scope warnings (plan wave 6). Each fires once per session.
+const LOOP_REPEAT = 5;          // the same call (tool + normalized input) this many times in a row
+const MAX_DISTINCT_FILES = 20;  // warn on the first modified file past this many
+const MODIFY_TOOLS = new Set(['Write', 'Edit', 'MultiEdit', 'NotebookEdit']);
+
+// Cost milestones (5/10/50 USD) are NOT implemented: no hook payload carries
+// cost or real token usage (only the status line receives cost.total_cost_usd,
+// and it does not persist it). The token milestones below — the share of
+// ARCHON_TOKEN_BUDGET, estimated per tool — stand in for them.
 const THRESHOLDS = [
   { pct: 85, icon: '🔴', label: 'CRITICAL', msg: 'Strongly recommend /compact or session handoff' },
   { pct: 70, icon: '🟠', label: 'HIGH', msg: 'Consider /compact with focus instructions' },
@@ -157,6 +171,57 @@ function saveSessionMetrics(sessionId, file, rows) {
   } catch { /* metrics save - non-blocking, best-effort */ }
 }
 
+/**
+ * Input with the noise taken out: keys sorted, whitespace in strings collapsed,
+ * the free-text `description` dropped (a model retrying a call rewords it).
+ */
+function normalizeInput(value) {
+  if (typeof value === 'string') return value.trim().replace(/\s+/g, ' ');
+  if (Array.isArray(value)) return value.map(normalizeInput);
+  if (value && typeof value === 'object') {
+    const out = {};
+    for (const key of Object.keys(value).sort()) {
+      if (key !== 'description') out[key] = normalizeInput(value[key]);
+    }
+    return out;
+  }
+  return value;
+}
+
+function callSignature(tool, input) {
+  return crypto.createHash('sha256').update(`${tool}\0${JSON.stringify(normalizeInput(input || {}))}`).digest('hex').slice(0, 16);
+}
+
+/**
+ * Does row `rowId` complete a run of LOOP_REPEAT identical calls, for a
+ * signature no earlier run has been warned about? Derived from the log alone,
+ * so exactly one invocation warns however many race.
+ */
+function completesLoop(rows, rowId) {
+  const warned = new Set();
+  let prev = null;
+  let run = 0;
+  for (const row of rows) {
+    run = row.sig && row.sig === prev ? run + 1 : (row.sig ? 1 : 0);
+    prev = row.sig || null;
+    const hit = run === LOOP_REPEAT;
+    if (row.id === rowId) return hit && !warned.has(row.sig);
+    if (hit) warned.add(row.sig);
+  }
+  return false;
+}
+
+/** Distinct modified files when row `rowId` is the one that crosses MAX_DISTINCT_FILES, else 0. */
+function crossesFileLimit(rows, rowId) {
+  const seen = new Set();
+  for (const row of rows) {
+    const isNew = !!row.file && !seen.has(row.file);
+    if (row.file) seen.add(row.file);
+    if (row.id === rowId) return isNew && seen.size === MAX_DISTINCT_FILES + 1 ? seen.size : 0;
+  }
+  return 0;
+}
+
 function estimateFileTokens(filePath) {
   try {
     if (filePath && fs.existsSync(filePath)) {
@@ -187,16 +252,20 @@ function main() {
     const sessionId = process.ppid?.toString() || 'unknown';
     const file = sessionLogFile(sessionId);
     const rowId = `${process.pid}.${crypto.randomBytes(4).toString('hex')}`;
+    const modified = MODIFY_TOOLS.has(toolName) ? (toolInput.file_path || toolInput.notebook_path) : undefined;
     appendRow(file, {
       id: rowId,
       ts: new Date().toISOString(),
       tool: toolName,
       tokens: tokensUsed,
+      sig: callSignature(toolName, toolInput),
+      file: typeof modified === 'string' && modified ? path.resolve(modified) : undefined,
       phase: process.env.ARCHON_CURRENT_PHASE || undefined,
       agent: process.env.ARCHON_CURRENT_AGENT || undefined,
     });
 
     const rows = readRows(file);
+    const warnings = [];
     const { before } = summarize(rows, rowId);
     const pctOf = (estimate) => Math.round((estimate / CONTEXT_LIMIT) * 100);
     // Nothing has been warned about before the session's first row, even when
@@ -206,14 +275,25 @@ function main() {
     const budgetK = Math.round(CONTEXT_LIMIT / 1000);
     for (const threshold of THRESHOLDS) {
       if (currentPct >= threshold.pct && previousPct < threshold.pct) {
-        console.error(`${threshold.icon} Approx token usage: ~${Math.round((before + tokensUsed) / 1000)}K / ${budgetK}K (~${currentPct}%, heuristic) [${threshold.label}]`);
-        console.error(`   ${threshold.msg}`);
+        warnings.push(`${threshold.icon} Approx token usage: ~${Math.round((before + tokensUsed) / 1000)}K / ${budgetK}K (~${currentPct}%, heuristic) [${threshold.label}] ${threshold.msg}`);
         break;
       }
     }
+    if (completesLoop(rows, rowId)) {
+      warnings.push(`⚠️ Loop check: the same ${toolName} call ${LOOP_REPEAT} times in a row with identical input. If it keeps giving the same result, change approach instead of repeating it.`);
+    }
+    const files = crossesFileLimit(rows, rowId);
+    if (files) {
+      warnings.push(`⚠️ Scope check: this session has now modified ${files} distinct files. Confirm the change is still the one that was asked for before touching more.`);
+    }
 
     saveSessionMetrics(sessionId, file, rows);
-    process.exit(0);
+    if (warnings.length === 0) process.exit(0);
+    // To the model, as context — once per threshold per session (see above).
+    const out = JSON.stringify({
+      hookSpecificOutput: { hookEventName: data.hook_event_name || 'PostToolUse', additionalContext: warnings.join('\n') },
+    });
+    process.stdout.write(`${out}\n`, () => process.exit(0));
   } catch {
     process.exit(0);
   }
@@ -226,6 +306,11 @@ if (require.main === module) {
     TOKEN_COSTS,
     THRESHOLDS,
     CONTEXT_LIMIT,
+    LOOP_REPEAT,
+    MAX_DISTINCT_FILES,
     estimateFileTokens,
+    callSignature,
+    completesLoop,
+    crossesFileLimit,
   };
 }

@@ -112,6 +112,31 @@ All notable changes to Archon OS will be documented in this file.
   mentioning it was hard-blocked; and a `../../` path that resolves back inside the repo was
   failed. Both fixed in the shell scripts and the in-process port. Corpus FP rate 42% -> 8%.
 
+### Hooks: profiles, quiet exits, loop warnings
+
+- **Hook profiles.** `ARCHON_HOOK_PROFILE=minimal|standard|strict` (default `standard`) picks
+  which hooks run; `ARCHON_DISABLED_HOOKS=id,id` switches single hooks off. Every hook's profiles
+  and the reason live in one table, `hooks/hook-profiles.json`; `minimal` keeps the blocking and
+  security gates plus compaction state. One decision function (`hooks/lib/hook-flags.cjs`) is
+  applied by `dispatch.cjs` per chain member and by the new `hooks/lib/run-hook.cjs`, which now
+  launches every hook `hooks.json` starts on its own (same process count). New CI gate
+  `scripts/ci/validate-hook-profiles.cjs`: a registered hook without a row, a stale row, or a
+  `node` hook launched past the gate fails.
+- **Behaviour change:** the per-edit "Run /project init" reminder is now `strict`-only.
+- **Stdin capped at 1 MB** (`ARCHON_HOOK_INPUT_MAX_BYTES`): a larger payload ends the hook or
+  chain with exit 0 and no output (one stderr record under `HOOK_LOG_LEVEL=debug`) — except
+  that a chain holding an enabled fail-closed gate (scout-block, pre-flight-validate,
+  research-write-guard, mcp-call-gate; `failClosed` in `hook-profiles.json`) blocks the call with
+  exit 2, so an oversized Write can never skip the safety checks.
+- **Watchdog:** a hook process exits 0 within ~2 s of the Claude Code process that started it
+  dying, or at `ARCHON_HOOK_DEADLINE_MS` (default 10 min).
+- **token-tracker** tells the model (as `additionalContext`, once per session each) when the same
+  call repeats 5 times in a row and when more than 20 distinct files have been modified; its
+  50/70/85 % budget warnings moved from stderr to `additionalContext` too. No USD milestones:
+  hooks receive no cost data.
+- New jest suite guards that no registered hook echoes its input and that Stop prints nothing.
+  (`rate-limit-check.cjs`, the fixed line on every Stop, was already removed in alpha.7.)
+
 ## [4.0.0-alpha.7] - 2026-12-09 (Safer gates, 3x fewer hook processes, /run sized before it loads)
 
 ### Security
