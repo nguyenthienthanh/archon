@@ -113,7 +113,7 @@ All notable changes to Archon OS will be documented in this file.
   model as context. `ARCHON_CLAIM_GATE=block` restores blocking, `=false` turns it off.
 
 - **The blocking gates are now measured.** `scripts/perf/gate-bench.cjs` runs a labelled corpus
-  (`scripts/gate-corpus/`, 105 hook payloads across claim-scope, pre-flight, scout-block,
+  (`scripts/gate-corpus/`, 123 hook payloads across claim-scope, pre-flight, scout-block,
   mcp-call-gate and research-write-guard) through the real hook processes and reports
   TP/FP/TN/FN, precision, recall, FP rate and latency per gate. It exits 1 on any case the
   committed baseline (`scripts/perf/gate-bench.baseline.json`) does not already list as wrong;
