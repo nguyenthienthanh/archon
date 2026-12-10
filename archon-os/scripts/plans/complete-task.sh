@@ -76,7 +76,8 @@ complete_locked() {
         set_active_field "$PLANS_DIR" "task" "-"
     fi
 
-    append_history "$PLANS_DIR" "{\"ts\":\"${now}\",\"verb\":\"complete\",\"target\":\"${TASK_ID}\",\"checkpoint\":\"${ckpt}\",\"revision\":${new_rev}}"
+    # The id is caller input: escape it, or an id holding `"` forges fields.
+    append_history "$PLANS_DIR" "{\"ts\":\"${now}\",\"verb\":\"complete\",\"target\":\"$(_json_escape "$TASK_ID")\",\"checkpoint\":\"$(_json_escape "$ckpt")\",\"revision\":${new_rev}}"
     printf '%s\tdone\n' "$TASK_ID"
 }
 

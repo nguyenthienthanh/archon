@@ -109,7 +109,9 @@ case "$SUBCMD" in
         fi
         ARCHON_PLANS_DIR="$PLANS_DIR" node "$DETECTOR" </dev/null 2>&1 || true
         echo "check: L1 scan done — open conflicts:"
-        grep -c '"resolution":null' "$CONFLICTS_LOG" 2>/dev/null || echo 0
+        # grep -c already prints 0 on no match (exit 1); `|| echo 0` printed a second one.
+        OPEN=$(grep -c '"resolution":null' "$CONFLICTS_LOG" 2>/dev/null) || true
+        echo "${OPEN:-0}"
         ;;
     *)
         echo "unknown subcommand: $SUBCMD" >&2; exit 5 ;;

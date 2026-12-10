@@ -540,6 +540,17 @@ function buildManifest(target, sources, relPaths) {
   };
 }
 
+/** Throw when any existing component of outDir/rel below outDir is a symlink. */
+function assertNoSymlinkBelow(outDir, rel) {
+  let p = outDir;
+  for (const part of rel.split(/[\\/]/)) {
+    p = path.join(p, part);
+    let st;
+    try { st = fs.lstatSync(p); } catch { return; } // missing from here on: created fresh
+    if (st.isSymbolicLink()) throw new Error(`${p} is a symlink; refusing to write through it`);
+  }
+}
+
 /**
  * writePortBundle — build and write one target into outDir.
  * @returns {{ manifest: object, sources: object }}
@@ -552,6 +563,9 @@ function writePortBundle(target, outDir, opts = {}) {
   const manifest   = buildManifest(target, sources, files.map((f) => f.rel));
 
   if (!dryRun) {
+    // Checked for every file before the first write: a symlink already inside
+    // outDir would redirect the write anywhere on disk.
+    for (const rel of [...files.map((f) => f.rel), MANIFEST_NAME]) assertNoSymlinkBelow(outDir, rel);
     for (const f of files) {
       const full = path.join(outDir, f.rel);
       fs.mkdirSync(path.dirname(full), { recursive: true });

@@ -510,6 +510,18 @@ describe('conflicts-scan.sh', () => {
         expect(r.stderr).not.toMatch(/not found/);
         expect(r.status).toBe(0);
     });
+
+    test('check prints the open-conflict count once, also when it is 0', () => {
+        const runCheck = () => spawnSync('bash', [
+            path.join(SCRIPTS_DIR, 'conflicts-scan.sh'),
+            'check', '--plans-dir', plans,
+        ], { encoding: 'utf8', timeout: SCRIPT_TIMEOUT_MS, killSignal: 'SIGKILL', input: '' });
+        const countLine = (out) => out.split('\n').slice(out.split('\n').findIndex((l) => /open conflicts:/.test(l)) + 1).filter(Boolean);
+        fs.writeFileSync(path.join(plans, 'conflicts.jsonl'), '');
+        expect(countLine(runCheck().stdout)).toEqual(['0']);
+        fs.rmSync(path.join(plans, 'conflicts.jsonl'));
+        expect(countLine(runCheck().stdout)).toEqual(['0']);
+    });
 });
 
 // ---------------------------------------------------------------------------

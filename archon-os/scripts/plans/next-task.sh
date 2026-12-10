@@ -194,7 +194,8 @@ claim_and_dispatch() {
         set_active_field "$PLANS_DIR" "task" "$PICK_ID"
     fi
 
-    local event="{\"ts\":\"${now}\",\"verb\":\"next\",\"target\":\"${PICK_ID}\",\"story\":\"${ACTIVE_STORY}\",\"checkpoint\":\"${ckpt}\",\"revision\":${new_rev}}"
+    # Ids come from plan frontmatter: escape them, or an id holding `"` forges fields.
+    local event="{\"ts\":\"${now}\",\"verb\":\"next\",\"target\":\"$(_json_escape "$PICK_ID")\",\"story\":\"$(_json_escape "$ACTIVE_STORY")\",\"checkpoint\":\"$(_json_escape "$ckpt")\",\"revision\":${new_rev}}"
     append_history "$PLANS_DIR" "$event"
 
     printf '%s\t%s\n' "$PICK_ID" "$PICK_FILE"

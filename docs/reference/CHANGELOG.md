@@ -89,6 +89,12 @@ All notable changes to Archon OS will be documented in this file.
   caller-supplied command instead). The skill and `commands/plan.md` tell the main session to show
   the commands to the user before passing the flag. Tests: `shows each test command on SELECT…`,
   `will not run plan-supplied test commands on --collect without approval`.
+- **Task ids cannot forge history fields.** `next-task.sh` and `complete-task.sh` put the id
+  unescaped into `history.jsonl`, so an id like `TASK-7","verb":"forged` wrote a different event.
+  Both now use `_lib.sh#_json_escape` for every string field. Test: `next-task.sh and
+  complete-task.sh keep history.jsonl valid JSON for any task id`.
+- **`conflicts-scan.sh check` printed `0` twice when nothing was open** (`grep -c` prints 0 and
+  exits 1, then `|| echo 0`). Test: `check prints the open-conflict count once, also when it is 0`.
 
 ### Cross-tool porter: generated, checked, OpenCode added (wave: porter)
 
@@ -111,6 +117,9 @@ All notable changes to Archon OS will be documented in this file.
 - Docs: `archon-os/scripts/PORT_USAGE.md` is the single porter reference (with doc URLs per format
   check); `docs/PORTABILITY.md` links to it instead of repeating the target table.
 - Tests: `port-plugin.test.cjs` 74 → 92 (fixture plugin, header/format/drift/determinism cases).
+- **The porter will not write through a symlink inside `--out`.** Every output path is checked
+  below the output dir before the first write; an existing symlinked file or directory makes it
+  throw. Tests: `writePortBundle refuses to write through a symlink inside outDir` (2).
 
 ## [4.0.0-alpha.8] - 2026-12-10 (Hook profiles, instincts, rubric, gate bench, Slack MCP removed)
 

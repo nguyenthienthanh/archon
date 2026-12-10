@@ -449,6 +449,32 @@ describe('writePortBundle: codex', () => {
   });
 });
 
+describe('writePortBundle refuses to write through a symlink inside outDir', () => {
+  let tmpDir;
+  beforeEach(() => { tmpDir = mkTmp('port-symlink-'); });
+  afterEach(() => { rmTmp(tmpDir); });
+
+  test('a symlinked output file', () => {
+    const out = path.join(tmpDir, 'out');
+    const victim = path.join(tmpDir, 'victim.txt');
+    fs.mkdirSync(out);
+    fs.writeFileSync(victim, 'keep');
+    fs.symlinkSync(victim, path.join(out, 'AGENTS.md'));
+    expect(() => porter.writePortBundle('codex', out, { pluginRoot: PLUGIN_ROOT })).toThrow(/symlink/);
+    expect(fs.readFileSync(victim, 'utf8')).toBe('keep');
+  });
+
+  test('a symlinked directory on the way to an output file', () => {
+    const out = path.join(tmpDir, 'out');
+    const elsewhere = path.join(tmpDir, 'elsewhere');
+    fs.mkdirSync(out);
+    fs.mkdirSync(elsewhere);
+    fs.symlinkSync(elsewhere, path.join(out, '.agents'));
+    expect(() => porter.writePortBundle('codex', out, { pluginRoot: PLUGIN_ROOT })).toThrow(/symlink/);
+    expect(fs.readdirSync(elsewhere)).toEqual([]);
+  });
+});
+
 // ---------------------------------------------------------------------------
 // writePortBundle — copilot target
 // ---------------------------------------------------------------------------

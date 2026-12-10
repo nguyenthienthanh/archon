@@ -414,6 +414,17 @@ describe('plan-script building blocks', () => {
         expect(statusOf('TASK-00004')).toBe('planned');
     });
 
+    it('next-task.sh and complete-task.sh keep history.jsonl valid JSON for any task id', () => {
+        const odd = 'TASK-7","verb":"forged';
+        task(odd, { artifacts: ['src/c.js'], slug: 'odd' });
+        const story = path.join(repo, STORY_DIR, 'story.md');
+        fs.writeFileSync(story, fs.readFileSync(story, 'utf8').replace('TASK-00006]', `TASK-00006, ${odd}]`));
+        expect(bash(NEXT_TASK, ['--task', odd, '--no-active']).status).toBe(0);
+        expect(bash(COMPLETE, [odd]).status).toBe(0);
+        const events = read('.claude/plans/history.jsonl').trim().split('\n').map((l) => JSON.parse(l));
+        expect(events.filter((e) => e.target === odd).map((e) => e.verb)).toEqual(['next', 'complete']);
+    });
+
     it('complete-task.sh marks an active task done and refuses anything else', () => {
         expect(bash(COMPLETE, ['TASK-00001']).status).toBe(2); // still planned
         bash(NEXT_TASK, ['--task', 'TASK-00001', '--no-active']);
