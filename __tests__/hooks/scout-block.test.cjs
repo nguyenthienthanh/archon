@@ -319,6 +319,28 @@ describe('scout-block', () => {
     });
   });
 
+  describe('blockReason', () => {
+    const { blockReason } = require('../../archon-os/hooks/scout-block.cjs');
+    const reason = (tool, input) => blockReason(tool, input, DEFAULT_BLOCKED, DEFAULT_BLOCKED);
+
+    it.each(['build', 'node_modules', 'dist', 'coverage', 'target'])(
+      'lets Grep search file CONTENTS for the word %s — a content regex scans nothing',
+      (word) => expect(reason('Grep', { pattern: word })).toBeNull(),
+    );
+
+    it('still blocks Grep when the PATH it scans is a blocked dir', () => {
+      expect(reason('Grep', { pattern: 'TODO', path: '/repo/dist' })).toMatch(/dist/);
+    });
+
+    it('blocks a Grep whose glob filter walks a blocked dir', () => {
+      expect(reason('Grep', { pattern: 'TODO', glob: 'dist/**/*.js' })).toMatch(/dist/);
+    });
+
+    it('still blocks a Glob pattern that walks a blocked dir', () => {
+      expect(reason('Glob', { pattern: 'node_modules/**/*.d.ts' })).toMatch(/node_modules/);
+    });
+  });
+
   describe('hook process', () => {
     it('blocks with exit 2 by default', () => {
       expect(runHook({ command: 'ls node_modules/x' }).status).toBe(2);

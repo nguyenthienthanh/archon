@@ -346,7 +346,8 @@ function main(argv) {
 
   const { results, boot_ms: bootMs } = runAll({ only: argValue(args, '--gate') });
   if (args.includes('--update-baseline')) {
-    fs.writeFileSync(BASELINE_FILE, JSON.stringify(baselineFrom(results), null, 2) + '\n');
+    // Merge: a --gate run must not drop the other gates' entries.
+    fs.writeFileSync(BASELINE_FILE, JSON.stringify({ ...readBaseline(), ...baselineFrom(results) }, null, 2) + '\n');
   }
   const cmp = compareToBaseline(results, readBaseline());
   if (json) {

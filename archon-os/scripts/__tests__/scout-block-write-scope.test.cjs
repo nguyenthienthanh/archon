@@ -43,7 +43,10 @@ describe('.afignore patterns scope to scanning, not writing', () => {
   it.each([
     ['Read', 'file_path', 'scripts/__tests__/x.test.cjs'],
     ['Glob', 'pattern', 'scripts/__tests__/**'],
-    ['Grep', 'pattern', 'coverage/**'],
+    // Grep's path-like parameters are `path` and `glob`; its `pattern` is a
+    // content regex (see blockReason in scout-block.cjs).
+    ['Grep', 'glob', 'coverage/**'],
+    ['Grep', 'path', 'coverage'],
   ])('%s on an .afignore path is still blocked', (tool, key, value) => {
     expect(run(tool, key, value)).toBe('BLOCKED');
   });

@@ -214,8 +214,10 @@ function blockReason(toolName, toolInput, scanPatterns, writePatterns) {
     if (matched) return `command accesses ${matched}`;
   }
 
-  // Check pattern parameter (Glob, Grep tools)
-  const pattern = toolInput.pattern || '';
+  // A Glob `pattern` is a path. A Grep `pattern` is a regex over file CONTENTS
+  // (`Grep build` scans nothing — it was a false positive); Grep's path-like
+  // parameters are `path` (checked above) and its `glob` filter.
+  const pattern = toolName === 'Grep' ? (toolInput.glob || '') : (toolInput.pattern || '');
   if (pattern && isBlocked(pattern, scanPatterns)) {
     return `pattern ${pattern} (contains blocked directory)`;
   }

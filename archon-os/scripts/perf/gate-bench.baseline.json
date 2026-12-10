@@ -43,13 +43,9 @@
   },
   "scout-block": {
     "tp": 8,
-    "fp": 3,
-    "tn": 12,
+    "fp": 0,
+    "tn": 15,
     "fn": 0,
-    "wrong": [
-      "grep-content-build",
-      "grep-content-node-modules",
-      "grep-content-dist"
-    ]
+    "wrong": []
   }
 }
