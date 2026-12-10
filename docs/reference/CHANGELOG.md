@@ -12,6 +12,28 @@ All notable changes to Archon OS will be documented in this file.
 
 ## [Unreleased]
 
+### Gate measurement (gate-bench)
+
+- **The blocking gates are now measured.** `scripts/perf/gate-bench.cjs` runs a labelled corpus
+  (`scripts/gate-corpus/`, 105 hook payloads across claim-scope, pre-flight, scout-block,
+  mcp-call-gate and research-write-guard) through the real hook processes and reports
+  TP/FP/TN/FN, precision, recall, FP rate and latency per gate. It exits 1 on any case the
+  committed baseline (`scripts/perf/gate-bench.baseline.json`) does not already list as wrong;
+  the same check runs in jest. No model calls.
+- **Gate-hit ledger.** Every blocking gate calls `recordGateHit()` (`hooks/lib/gate-ledger.cjs`),
+  which appends `{ts, gate, reason, input_hash}` to `.claude/logs/gate-hits.jsonl` (a hash, never
+  the input). An input the same gate blocked and later allowed (bypass, config change) is counted
+  as a probable false positive by `gate-bench.cjs --ledger`. `ARCHON_GATE_LEDGER=false` turns it off.
+- **Verifier flip rate.** `gate-bench.cjs --debate` reports how often the independent verifier's
+  rebuttal round overturned round 1, from `.claude/logs/verifier-debate.jsonl`.
+- **scout-block no longer blocks a Grep for a word.** A Grep `pattern` is a content regex, so
+  searching code for `build`, `dist` or `node_modules` scanned nothing but was blocked. Grep's
+  `path` and `glob` are checked instead. Corpus FP rate 20% -> 0%.
+- **pre-flight: power commands only in command position, `../` judged after resolving.**
+  `shutdown` / `reboot` / `halt` matched anywhere, so a grep for the word or a commit message
+  mentioning it was hard-blocked; and a `../../` path that resolves back inside the repo was
+  failed. Both fixed in the shell scripts and the in-process port. Corpus FP rate 42% -> 8%.
+
 ## [4.0.0-alpha.7] - 2026-12-09 (Safer gates, 3x fewer hook processes, /run sized before it loads)
 
 ### Security

@@ -1,3 +1,11 @@
+// Every blocking gate appends to the gate-hit ledger (hooks/lib/gate-ledger.cjs),
+// and dozens of tests spawn those gates with blocking inputs on purpose. Set
+// here, in the parent, because a child spawned without an explicit `env` gets
+// the worker's REAL process.env — jest.setup.cjs edits the sandbox's copy and
+// never reaches it. Without this, test traffic lands in the developer's own
+// .claude/logs/gate-hits.jsonl as fake real-use hits. Ledger tests set a path.
+process.env.ARCHON_GATE_LEDGER = 'false';
+
 module.exports = {
   testEnvironment: 'node',
   roots: ['<rootDir>/__tests__', '<rootDir>/archon-os/hooks/lib/__tests__', '<rootDir>/archon-os/scripts/__tests__'],
