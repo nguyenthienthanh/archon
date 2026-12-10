@@ -1095,6 +1095,7 @@ module.exports = {
   findStructuralDirs,
   getCacheStaleness,
   detectAgentMapping,
+  detectTestInfra,
   getProjectName,
   getDetectionPath,
 

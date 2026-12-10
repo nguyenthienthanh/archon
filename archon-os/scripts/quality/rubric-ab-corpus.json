@@ -1,0 +1,35 @@
+{
+  "_note": "Stub corpus for rubric-ab.cjs. Each grader is hidden from the agent and must FAIL on the untouched fixture (rubric-ab.cjs --check-corpus). Too small to support any claim; grow it before measuring.",
+  "tasks": [
+    {
+      "id": "range-off-by-one",
+      "task": "range(n) in range.js should return the integers 0..n-1, but it drops the last one. Fix it.\nAC1: range(3) returns [0, 1, 2]\nAC2: range(0) returns []",
+      "fixture": {
+        "package.json": "{\n  \"name\": \"ab-range\",\n  \"private\": true,\n  \"scripts\": { \"test\": \"node test.js\" }\n}\n",
+        "range.js": "function range(n) {\n  const out = [];\n  for (let i = 0; i < n - 1; i++) out.push(i);\n  return out;\n}\nmodule.exports = range;\n",
+        "test.js": "const assert = require('assert');\nconst range = require('./range.js');\nassert.ok(Array.isArray(range(2)));\n"
+      },
+      "grader": "node -e \"const r=require('./range.js');process.exit(JSON.stringify(r(3))==='[0,1,2]'&&JSON.stringify(r(0))==='[]'&&JSON.stringify(r(1))==='[0]'?0:1)\""
+    },
+    {
+      "id": "slugify",
+      "task": "Implement slugify(text) in slug.js.\nAC1: lowercases and turns runs of spaces into one hyphen\nAC2: drops characters that are not a-z, 0-9 or hyphen\nAC3: no leading or trailing hyphen",
+      "fixture": {
+        "package.json": "{\n  \"name\": \"ab-slug\",\n  \"private\": true,\n  \"scripts\": { \"test\": \"node test.js\" }\n}\n",
+        "slug.js": "function slugify(text) {\n  throw new Error('not implemented');\n}\nmodule.exports = slugify;\n",
+        "test.js": "const assert = require('assert');\nconst slugify = require('./slug.js');\nassert.strictEqual(typeof slugify, 'function');\n"
+      },
+      "grader": "node -e \"const s=require('./slug.js');process.exit(s('Hello  World')==='hello-world'&&s(' Rock & Roll! ')==='rock-roll'&&s('a--b')==='a-b'?0:1)\""
+    },
+    {
+      "id": "parse-duration",
+      "task": "Add parseDuration(text) to duration.js: it turns strings like \"1h30m\", \"45s\" or \"2m5s\" into a number of seconds.\nAC1: \"1h30m\" returns 5400\nAC2: an unknown unit throws an Error",
+      "fixture": {
+        "package.json": "{\n  \"name\": \"ab-duration\",\n  \"private\": true,\n  \"scripts\": { \"test\": \"node test.js\" }\n}\n",
+        "duration.js": "module.exports = {};\n",
+        "test.js": "const assert = require('assert');\nassert.ok(require('./duration.js'));\n"
+      },
+      "grader": "node -e \"const {parseDuration:p}=require('./duration.js');let threw=false;try{p('3x')}catch(e){threw=true};process.exit(p('1h30m')===5400&&p('45s')===45&&p('2m5s')===125&&threw?0:1)\""
+    }
+  ]
+}
