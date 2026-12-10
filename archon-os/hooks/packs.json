@@ -1,0 +1,41 @@
+{
+  "$comment": "Optional packs: the plugin parts only some projects use. ONE table for every component kind (hooks, skills, agents, commands, mcpServers). Anything not listed here belongs to the implicit `core` pack and is always on. A pack is active when ARCHON_PACKS names it (or `all`), else when its `detect` matches the project: `files` = names in the project root (a trailing `.*` matches any extension), `deps` = package.json dependencies/devDependencies, `env` = a variable that is set (after the passive .env/.envrc load), `packs` = another pack that is active. Read by hooks/lib/packs.cjs; scripts/ci/validate-packs.cjs checks every name against the filesystem. Profiles (hooks/hook-profiles.json) say how strict; packs say which domain. A hook runs only when both allow it.",
+  "packs": {
+    "jira": {
+      "why": "Jira ticket lookup; does nothing without Jira credentials",
+      "detect": { "env": ["JIRA_BASE_URL"] },
+      "hooks": ["jira-auto-fetch"]
+    },
+    "design": {
+      "why": "UI design work: design skills, design-token conformance warnings, Figma MCP",
+      "detect": {
+        "deps": ["react", "react-dom", "preact", "vue", "nuxt", "svelte", "@sveltejs/kit", "@angular/core", "next", "astro", "solid-js", "@remix-run/react", "tailwindcss"],
+        "files": ["tailwind.config.*", "components.json"],
+        "packs": ["mobile"]
+      },
+      "hooks": ["design-conformance"],
+      "skills": ["design-expert", "design-tokens", "design-vision-loop", "frontend-aesthetics", "motion-design", "stitch-design"],
+      "mcpServers": ["figma"]
+    },
+    "mobile": {
+      "why": "React Native / Expo / Flutter apps",
+      "detect": { "deps": ["react-native", "expo"], "files": ["pubspec.yaml"] },
+      "agents": ["mobile"]
+    },
+    "playwright": {
+      "why": "browser automation: e2e tests, and the screenshots design-vision-loop takes",
+      "detect": { "deps": ["@playwright/test", "playwright"], "files": ["playwright.config.*"], "packs": ["design"] },
+      "mcpServers": ["playwright"]
+    },
+    "vitest": {
+      "why": "Vitest runner MCP",
+      "detect": { "deps": ["vitest"], "files": ["vitest.config.*", "vitest.workspace.*"] },
+      "mcpServers": ["vitest"]
+    },
+    "firebase": {
+      "why": "Firebase MCP (the firebase-cleanup hook stays core: it removes the log this server leaves in projects WITHOUT Firebase)",
+      "detect": { "files": ["firebase.json", ".firebaserc"] },
+      "mcpServers": ["firebase"]
+    }
+  }
+}

@@ -17,6 +17,8 @@ Auto-detects project type (React, Next.js, Laravel, Go, Python, Flutter) and cre
 
 Seeds stack best-practice rules: `node "${CLAUDE_PLUGIN_ROOT}/scripts/project-rules-seed.cjs" --dir .` copies the matching `skills/framework-expert/refs/<stack>.md` into `.claude/rules/stack/`. Each one carries `paths:` frontmatter, so Claude Code loads it only when a matching file is touched (e.g. `**/*.php` for Laravel), not every session. Examples: Laravel → `laravel.md`; Next.js + TS → `nextjs.md`, `react.md`, `typescript.md`. Once seeded, the files belong to the project, so edit them freely. They are never overwritten without `--force`.
 
+Applies optional packs: `node "${CLAUDE_PLUGIN_ROOT}/scripts/project-packs.cjs" --dir . --write` reports which packs this project uses (Firebase, Jira, design, mobile, Playwright, Vitest — detected from the project, or set by `ARCHON_PACKS`) and adds `permissions.deny` rules to `settings.local.json` that hide the MCP tools of the unused ones. Their servers still start; relay the `/mcp` toggle list it prints. Re-run after adding a framework. See `hooks/README.md` § Packs.
+
 Runs generator scripts (`repo-map-gen.sh`, `file-registry-gen.sh`, `architecture-gen.sh`, `context-compress.sh`), then Claude enriches output with AI-generated descriptions (~2000 token budget). Merges plugin settings into `settings.local.json`. Optionally sets up learning system if Supabase credentials exist.
 
 ---

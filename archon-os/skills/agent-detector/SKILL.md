@@ -38,6 +38,10 @@ model_hint[3]{when,model}:
 
 Before routing to a plugin skill/agent, check the host index (`🧩 Host extensions` from session-start, or the session's skill listing). A matching **user/project skill wins** over a plugin skill — invoke it via the Skill tool. Host rules (`~/.claude/rules/`, `.claude/rules/`) override plugin rules on conflict. See `rules/workflow/priority-hierarchy.md`.
 
+## Unused Packs
+
+If session-start printed `📦 Packs — not used by this project: …`, do not route to the agents or skills it lists (e.g. `mobile` in a project with no mobile app). Use one only when the user names it or the task plainly needs it. The list and its detection rules: `hooks/packs.json`.
+
 ## Detection (priority order)
 
 Task content > explicit tech (+60) > intent keywords (+50) > project context (+40) > file patterns (+20).
