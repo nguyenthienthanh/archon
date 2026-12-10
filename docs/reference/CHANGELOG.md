@@ -12,6 +12,31 @@ All notable changes to Archon OS will be documented in this file.
 
 ## [Unreleased]
 
+### Dead code and stale claims (wave: deadcode)
+
+- **Destructive SQL to a database MCP server is now refused.** `db-access-policy.md` said it was
+  blocked; nothing blocked it. `mcp-call-gate` now exits 2 on `DROP`, `TRUNCATE`,
+  `ALTER … DROP` and `DELETE FROM` without `WHERE` sent to a server named like a database
+  (postgres, mysql, sqlite, supabase, …), audited as `destructive_op_blocked`.
+  `ARCHON_DB_ALLOW_DESTRUCTIVE=1` lets it through. The rule now states exactly that, and what is
+  not enforced (writes, `GRANT`, redis); the DB allowlist, read-only default and `--allow-write`
+  it described never existed.
+- **Conflict detection is L1 only, and says so.** `check-l2-syntactic.sh` never ran (L1 always
+  reports confidence 1.0; L2 ran only below 0.95) and, run by hand, compared a file's symbols
+  with themselves. Deleted, with the claims in the manifests, skill and reference docs.
+- **Removed 20 scripts nothing calls**, among them `response-save.sh` (`eval "$COMMAND"`),
+  `scripts/test/*`, `perf/baseline-hook-fanout.sh` (superseded by `hook-bench.cjs`),
+  `sanitize-mcp-input.sh` (a jq copy of the gate's in-process redaction) and the repo-root
+  `scripts/sync-version.sh` (use `archon-os/scripts/release.sh`). Also `hooks/lib/session-state.cjs`;
+  `hooks/lib/project-cache.cjs` shrank from 1,111 to 302 lines.
+- **One project-root finder and one component counter** for the shell scripts
+  (`scripts/lib/project-root.sh`, `scripts/lib/component-counts.sh`) instead of copies.
+  `measure-performance.sh` now prints `generate-stats.sh` output instead of its own
+  `autoInvoke`-based "always loaded" figure.
+- `plugin.json#mcp_rate_limits.default` removed — the gate never read it.
+- Docs: checkpoints are opt-in refs under `refs/archon/checkpoints/`, not branch commits; the
+  session-start status-line tip points at `/archon statusline install`.
+
 ## [4.0.0-alpha.7] - 2026-12-09 (Safer gates, 3x fewer hook processes, /run sized before it loads)
 
 ### Security

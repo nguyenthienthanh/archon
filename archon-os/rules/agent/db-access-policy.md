@@ -83,7 +83,7 @@ database servers are not rate-limited.
 ## Tie-Ins
 
 - **Hook:** `hooks/mcp-call-gate.cjs` — the enforcer (`isDbServer`, `findDestructiveSql`)
-- **Tests:** `__tests__/hooks/mcp-call-gate-db.test.cjs`
+- **Tests:** `mcp-call-gate-db.test.cjs` in the dev repo's top-level test folder (not shipped with the plugin)
 - **Sibling rule:** `rules/agent/mcp-security-policy.md` — allowlist + audit + rate limits for every MCP server
 - **Skill:** `mcp-security-auditor` — read-side companion (reads the audit log)
 - **MCPs:** database servers are not bundled in `.mcp.json`; this policy applies the moment a project adds one per `docs/operations/MCP_GUIDE.md § Optional Servers`
