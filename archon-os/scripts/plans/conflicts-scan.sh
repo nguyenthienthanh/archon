@@ -99,13 +99,17 @@ case "$SUBCMD" in
         cat "$CONFLICTS_LOG"
         ;;
     check)
-        # Delegate to conflict-detector hook if available.
-        DETECTOR="${CLAUDE_PLUGIN_ROOT:-$(dirname "$SCRIPT_DIR")/..}/hooks/conflict-detector.cjs"
+        # Run the L1 (file-overlap) detector hook against active.task — the same
+        # code the PreToolUse chain runs. It records any conflict in
+        # conflicts.jsonl and prints a hint; it never blocks (always exit 0).
+        DETECTOR="${CLAUDE_PLUGIN_ROOT:-$(cd "$SCRIPT_DIR/../.." && pwd)}/hooks/pre-dispatch-conflict-check.cjs"
         if [ ! -f "$DETECTOR" ]; then
-            echo "conflict-detector hook not found at ${DETECTOR}" >&2
+            echo "conflict detector not found at ${DETECTOR}" >&2
             exit 3
         fi
-        node "$DETECTOR" --scan-now --plans-dir "$PLANS_DIR" 2>&1 || true
+        ARCHON_PLANS_DIR="$PLANS_DIR" node "$DETECTOR" </dev/null 2>&1 || true
+        echo "check: L1 scan done — open conflicts:"
+        grep -c '"resolution":null' "$CONFLICTS_LOG" 2>/dev/null || echo 0
         ;;
     *)
         echo "unknown subcommand: $SUBCMD" >&2; exit 5 ;;
