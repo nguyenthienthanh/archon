@@ -12,6 +12,28 @@ All notable changes to Archon OS will be documented in this file.
 
 ## [Unreleased]
 
+### Parallel plan batches in git worktrees (wave: parallel-plan)
+
+- **`/archon-os:plan parallel` runs independent tasks side by side.** New
+  `scripts/plans/parallel-batch.cjs` picks the ready T4s of the active story whose declared
+  `artifacts:` are disjoint — from each other and from every task already `active` — using the
+  existing L1 detector (`check-l1-files.sh`), caps the batch (`--max`, default 3), creates
+  `.claude/worktrees/plan-<ID>` on branch `plan/<ID>` for each, claims it, and writes a handoff
+  (task, files it may touch, files the other members own, test command). `--dry-run` prints a
+  `SELECT`/`SKIP` line per task with the reason. A dependency must be `done`, not just `active`
+  (its code is not on the base yet); a task with no declared artifacts or no test command is
+  never batched.
+- **`--collect` merges back without forcing.** Dependency order; dirty or empty branches stay
+  `PENDING`; a branch that touched a file outside its artifacts is not merged and is recorded in
+  `conflicts.jsonl` for `conflict-arbiter`; each merge runs the task's test command on the
+  merged tree before committing, and a merge conflict or failing test aborts that merge and
+  stops. Merged members are marked done, their worktree removed and branch deleted.
+- **Building blocks, reused rather than duplicated.** `next-task.sh` gains `--task <ID>` and
+  `--no-active` so a batch claims through the same lock, checkpoint and rollback as
+  `/archon-os:plan next`. New `complete-task.sh` marks an `active` task `done` the same way.
+  `check-l1-files.sh --list-artifacts <file>` exposes the one `artifacts:` parser.
+- `parallel` is deliberately not a bare-word verb: it creates worktrees and branches.
+
 ### Cross-tool porter: generated, checked, OpenCode added (wave: porter)
 
 - **Ports carried a dangling `@AGENTS.md` instead of the kernel.** The porter read `CLAUDE.md`,
