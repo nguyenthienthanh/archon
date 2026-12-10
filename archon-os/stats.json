@@ -1,5 +1,5 @@
 {
-  "version": "4.0.0-alpha.8",
+  "version": "4.0.0-alpha.9",
   "components": {
     "agents": 16,
     "skills": { "total": 45 },
@@ -26,9 +26,9 @@
     }
   },
   "codebase": {
-    "cjsLines": 37628,
-    "mdLines": 24237,
-    "shLines": 12986,
+    "cjsLines": 38028,
+    "mdLines": 24245,
+    "shLines": 12990,
     "totalFiles": 517
   }
 }

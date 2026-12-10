@@ -1,5 +1,5 @@
 ---
-last_aligned_with: v4.0.0-alpha.8
+last_aligned_with: v4.0.0-alpha.9
 status: reference
 audience: contributor
 ---
@@ -11,6 +11,8 @@ All notable changes to Archon OS will be documented in this file.
 ---
 
 ## [Unreleased]
+
+## [4.0.0-alpha.9] - 2026-12-10 (Optional packs, parallel plan batches, generated multi-tool ports)
 
 ### Optional packs — lean core (wave: packs)
 
