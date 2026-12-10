@@ -188,6 +188,117 @@ describe('analyzeSession (transcript + cursor)', () => {
   });
 });
 
+// Review of PR #86: findProjectRoot stops at the first folder holding .claude,
+// and ~/.claude always exists, so a session outside any project resolved its
+// root to $HOME and wrote "project" lessons into the global store.
+describe('a session whose project root is $HOME', () => {
+  it('learns nothing and writes nothing into the global store', () => {
+    fs.mkdirSync(path.join(home, '.claude'), { recursive: true });
+    const t = path.join(tmp, 's.jsonl');
+    transcript(t, ["don't use emojis in the output please"]);
+    const r = inst.analyzeSession({ root: home, home, transcriptPath: t, projectId: 'p1', now: NOW });
+    expect(r.recorded).toEqual([]);
+    expect(r.skipped).toBe('home');
+    expect(fs.existsSync(inst.globalDir(home))).toBe(false);
+  });
+
+  it('end to end: SessionEnd in ~/Downloads/x leaves ~/.claude/instincts alone', () => {
+    fs.mkdirSync(path.join(home, '.claude'), { recursive: true });
+    const cwd = path.join(home, 'Downloads', 'x');
+    fs.mkdirSync(cwd, { recursive: true });
+    const t = path.join(tmp, 's.jsonl');
+    transcript(t, ["don't add emojis to anything you write"]);
+    const env = { ...process.env, HOME: home };
+    delete env.ARCHON_PROJECT_ROOT;
+    const res = spawnSync(process.execPath, [HOOK], {
+      cwd, env, encoding: 'utf-8',
+      input: JSON.stringify({ hook_event_name: 'SessionEnd', transcript_path: t, cwd }),
+    });
+    expect(res.status).toBe(0);
+    expect(fs.existsSync(path.join(home, '.claude', 'instincts'))).toBe(false);
+  });
+
+  it('loads the global store once, as global, not again as "project"', () => {
+    const g = inst.globalDir(home);
+    inst.writeOne(g, { id: 'g1', lesson: 'Global lesson.', trigger: 't', domain: 'd', confidence: 0.9, scope: 'global',
+      created_at: new Date(NOW).toISOString(), last_seen: new Date(NOW).toISOString(), source_projects: [], evidence_count: 3 });
+    const text = inst.sessionContext(home, { home, now: NOW });
+    expect(text).toMatch(/\[global 90%\] Global lesson\./);
+    expect(text).not.toMatch(/\[project/);
+  });
+});
+
+describe('state files survive two sessions ending together', () => {
+  afterEach(() => jest.restoreAllMocks());
+
+  // Another session writes its own cursor while this one is mid-pass (between
+  // its read of .state.json and its write). Both cursors must survive.
+  it('.state.json keeps the other session\'s cursor', () => {
+    const t = path.join(tmp, 's.jsonl');
+    transcript(t, ["don't use emojis in the output please"]);
+    const stateFile = path.join(inst.projectDir(root), '.state.json');
+    const other = path.join(tmp, 'other.jsonl');
+    const realRename = fs.renameSync;
+    let injected = false;
+    jest.spyOn(fs, 'renameSync').mockImplementation((from, to) => {
+      realRename(from, to);
+      if (!injected && to.endsWith('code-style-no-emojis.json')) {
+        injected = true;
+        const s = JSON.parse(fs.readFileSync(stateFile, 'utf-8'));
+        fs.writeFileSync(stateFile, JSON.stringify({ ...s, cursors: { ...(s.cursors || {}), [other]: 123 } }));
+      }
+    });
+    inst.analyzeSession({ root, home, transcriptPath: t, projectId: 'p1', now: NOW });
+    expect(injected).toBe(true);
+    const cursors = JSON.parse(fs.readFileSync(stateFile, 'utf-8')).cursors;
+    expect(cursors[other]).toBe(123);
+    expect(cursors[path.resolve(t)]).toBeGreaterThan(0);
+  });
+
+  it('.sightings.json keeps another project\'s entry written mid-update', () => {
+    const g = inst.globalDir(home);
+    const file = path.join(g, '.sightings.json');
+    const mine = { id: 'testing-x', lesson: 'L', trigger: 't', domain: 'd', confidence: 0.9, evidence_count: 5, last_seen: new Date(NOW).toISOString() };
+    // Seed a vote from project b so this update promotes (a global writeOne).
+    fs.mkdirSync(g, { recursive: true });
+    fs.writeFileSync(file, JSON.stringify({ 'testing-x': { projects: { b: { confidence: 0.9, evidence_count: 5, last_seen: mine.last_seen } } } }));
+    const realRename = fs.renameSync;
+    let injected = false;
+    const inject = () => {
+      injected = true;
+      const s = JSON.parse(fs.readFileSync(file, 'utf-8'));
+      s['other-id'] = { projects: { c: { confidence: 0.4, evidence_count: 1, last_seen: mine.last_seen } } };
+      fs.writeFileSync(file, JSON.stringify(s));
+    };
+    // Injected after this update's first write lands in the global dir: with a
+    // read-early / write-late update that is mid-update (the promoted instinct
+    // is written in between) and the entry is lost.
+    jest.spyOn(fs, 'renameSync').mockImplementation((from, to) => {
+      realRename(from, to);
+      if (!injected && path.dirname(to) === g) inject();
+    });
+    expect(inst.updateSightings(g, [mine], { projectId: 'a', now: NOW })).toEqual(['testing-x']);
+    const s = JSON.parse(fs.readFileSync(file, 'utf-8'));
+    expect(s['other-id']).toBeDefined();
+    expect(Object.keys(s['testing-x'].projects).sort()).toEqual(['a', 'b']);
+  });
+});
+
+describe('readNewPrompts streams from the cursor', () => {
+  afterEach(() => jest.restoreAllMocks());
+
+  it('never loads the whole transcript, and finds a prompt past several MB of filler', () => {
+    const t = path.join(tmp, 'big.jsonl');
+    const filler = JSON.stringify({ type: 'assistant', message: { role: 'assistant', content: 'x'.repeat(1000) } });
+    fs.writeFileSync(t, `${filler}\n`.repeat(3000)); // ~3 MB
+    transcript(t, ["don't use emojis in the output please"]);
+    const spy = jest.spyOn(fs, 'readFileSync');
+    const r = inst.analyzeSession({ root, home, transcriptPath: t, projectId: 'p1', now: NOW });
+    expect(r.recorded).toEqual(['code-style-no-emojis']);
+    expect(spy.mock.calls.some(([f]) => path.resolve(String(f)) === path.resolve(t))).toBe(false);
+  });
+});
+
 describe('migrateLegacy', () => {
   const seedLegacy = () => {
     writeJson(path.join(root, '.claude/cache/auto-learn-cache.json'), {

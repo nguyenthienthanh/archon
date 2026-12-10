@@ -25,6 +25,10 @@
  *   promotion   same id in ≥2 projects with mean confidence ≥0.8 → global
  *   load        ≤6 instincts, ≤8,000 chars, confidence ≥0.5, ranked by
  *               confidence + relevance (deterministic, no model call)
+ *   no project  a session whose root resolves to $HOME (outside any project)
+ *               neither learns nor loads project instincts (isHomeRoot)
+ *   state       .state.json / .sightings.json are written tmp+rename and
+ *               merged onto the file as it is at write time (updateJson)
  */
 
 const fs = require('node:fs');
@@ -74,6 +78,28 @@ function globalDir(home = os.homedir()) {
   return path.join(home, '.claude', 'instincts');
 }
 
+function realOrResolved(p) {
+  try {
+    return fs.realpathSync(p);
+  } catch {
+    return path.resolve(p);
+  }
+}
+
+/**
+ * True when `root` is not a project at all: findProjectRoot stops at the first
+ * folder holding a .claude/, and ~/.claude always exists, so a session outside
+ * any project (~/Downloads/x) resolves to $HOME — whose "project" store is the
+ * global store. Such a session has no project to scope a lesson to, so it
+ * neither learns nor loads project instincts. (A per-cwd store would scatter
+ * one-off folders' lessons that never reach the promotion threshold anyway.)
+ */
+function isHomeRoot(root, home = os.homedir()) {
+  if (!root || !home) return false;
+  return realOrResolved(root) === realOrResolved(home)
+    || realOrResolved(projectDir(root)) === realOrResolved(globalDir(home));
+}
+
 /** Stable 12-char project id: the git remote when there is one, else the path. */
 function projectId(root, remoteUrl) {
   return crypto.createHash('sha256').update(String(remoteUrl || path.resolve(root))).digest('hex').slice(0, 12);
@@ -97,6 +123,21 @@ function writeJson(file, data) {
   const tmp = `${file}.${process.pid}.${crypto.randomBytes(4).toString('hex')}.tmp`;
   fs.writeFileSync(tmp, `${JSON.stringify(data, null, 2)}\n`);
   fs.renameSync(tmp, file);
+}
+
+/**
+ * Merge-on-write for a shared state file: re-read it immediately before the
+ * write and apply only this pass's own change to what is there now. Two
+ * sessions ending together then each keep the other's update, instead of the
+ * later one writing back a copy read before the earlier one's write. (Not a
+ * lock: a write landing in the microseconds between this read and rename can
+ * still be lost, which costs one cursor or one vote, not the file.)
+ */
+function updateJson(file, mutate) {
+  const fresh = readJson(file, {});
+  const next = mutate(fresh && typeof fresh === 'object' && !Array.isArray(fresh) ? fresh : {});
+  writeJson(file, next);
+  return next;
 }
 
 /** Coerce a parsed file into a well-formed instinct, or null. */
@@ -205,20 +246,25 @@ function prune(dir, now = Date.now(), scope = 'project') {
  */
 function updateSightings(gdir, touched, { projectId: pid, now = Date.now() }) {
   const file = path.join(gdir, SIGHTINGS_FILE);
-  const sightings = readJson(file, {}) || {};
-  for (const i of touched) {
-    const entry = sightings[i.id] || { projects: {} };
-    entry.projects[pid] = { confidence: i.confidence, evidence_count: i.evidence_count, last_seen: i.last_seen };
-    sightings[i.id] = entry;
-  }
-  // Sightings expire like instincts do, so a project that stopped seeing a
-  // lesson stops voting for it.
-  for (const [id, entry] of Object.entries(sightings)) {
-    for (const [p, s] of Object.entries(entry.projects || {})) {
-      if (now - (Date.parse(s.last_seen) || 0) > TTL_MS) delete entry.projects[p];
+  // Written first, merged onto the file as it is at write time; promotion is
+  // then decided from what was written.
+  const sightings = updateJson(file, (current) => {
+    for (const i of touched) {
+      const entry = current[i.id] && typeof current[i.id] === 'object' ? current[i.id] : {};
+      entry.projects = entry.projects && typeof entry.projects === 'object' ? entry.projects : {};
+      entry.projects[pid] = { confidence: i.confidence, evidence_count: i.evidence_count, last_seen: i.last_seen };
+      current[i.id] = entry;
     }
-    if (!Object.keys(entry.projects || {}).length) delete sightings[id];
-  }
+    // Sightings expire like instincts do, so a project that stopped seeing a
+    // lesson stops voting for it.
+    for (const [id, entry] of Object.entries(current)) {
+      for (const [p, s] of Object.entries((entry && entry.projects) || {})) {
+        if (now - (Date.parse(s && s.last_seen) || 0) > TTL_MS) delete entry.projects[p];
+      }
+      if (!Object.keys((entry && entry.projects) || {}).length) delete current[id];
+    }
+    return current;
+  });
 
   const promoted = [];
   for (const i of touched) {
@@ -243,7 +289,6 @@ function updateSightings(gdir, touched, { projectId: pid, now = Date.now() }) {
     });
     promoted.push(i.id);
   }
-  writeJson(file, sightings);
   return promoted;
 }
 
@@ -344,7 +389,7 @@ function formatForSession(instincts) {
 /** Everything session-start needs, in one call. */
 function sessionContext(root, { home = os.homedir(), now = Date.now(), framework = '', branch = '' } = {}) {
   const chosen = selectForSession(
-    readStore(projectDir(root), 'project'),
+    isHomeRoot(root, home) ? [] : readStore(projectDir(root), 'project'),
     readStore(globalDir(home), 'global'),
     { keywords: stackKeywords(root, { framework }), taskWords: taskKeywords(branch), now },
   );
@@ -470,7 +515,7 @@ function migrateLegacy(root, { projectId: pid, now = Date.now(), force = false }
           evidence_count: f.evidence,
         });
   }
-  writeJson(stateFile, { ...readJson(stateFile, {}), migrated: MIGRATION_MARK });
+  updateJson(stateFile, (current) => ({ ...current, migrated: MIGRATION_MARK }));
   return { migrated: found.length, skipped: false };
 }
 
@@ -478,31 +523,57 @@ function migrateLegacy(root, { projectId: pid, now = Date.now(), force = false }
 // SessionEnd analysis
 // ---------------------------------------------------------------------------
 
-/** User prompts appended to the transcript since `offset`, and the new offset. */
+const READ_CHUNK = 1024 * 1024;
+
+/**
+ * User prompts appended to the transcript since `offset`, and the new offset.
+ * Reads from the cursor in 1 MB chunks, so memory is bounded by a chunk plus
+ * the longest line, however long the session's transcript has grown. Only
+ * whole lines are consumed; a trailing partial line is read next time.
+ */
 function readNewPrompts(transcriptPath, offset) {
   const { promptText } = require('./turn-index.cjs');
-  let buf;
+  let fd;
+  let size;
   try {
-    buf = fs.readFileSync(transcriptPath);
+    fd = fs.openSync(transcriptPath, 'r');
+    size = fs.fstatSync(fd).size;
   } catch {
+    if (fd !== undefined) fs.closeSync(fd);
     return { prompts: [], offset };
   }
-  const start = offset > buf.length ? 0 : offset;
-  const end = buf.lastIndexOf(0x0a) + 1; // only whole lines; a partial one is read next time
-  if (end <= start) return { prompts: [], offset: start };
   const prompts = [];
-  for (const line of buf.subarray(start, end).toString('utf-8').split('\n')) {
-    if (!line.trim()) continue;
-    let entry;
-    try {
-      entry = JSON.parse(line);
-    } catch {
-      continue; // not JSON
+  const start = offset > size ? 0 : offset; // a shorter file is a new transcript
+  let pos = start;
+  let consumed = start;
+  let carry = Buffer.alloc(0);
+  try {
+    while (pos < size) {
+      const chunk = Buffer.alloc(Math.min(READ_CHUNK, size - pos));
+      const n = fs.readSync(fd, chunk, 0, chunk.length, pos);
+      if (n <= 0) break;
+      pos += n;
+      const buf = carry.length ? Buffer.concat([carry, chunk.subarray(0, n)]) : chunk.subarray(0, n);
+      const end = buf.lastIndexOf(0x0a) + 1;
+      carry = buf.subarray(end);
+      if (!end) continue;
+      consumed += end;
+      for (const line of buf.subarray(0, end).toString('utf-8').split('\n')) {
+        if (!line.trim()) continue;
+        let entry;
+        try {
+          entry = JSON.parse(line);
+        } catch {
+          continue; // not JSON
+        }
+        const text = promptText(entry);
+        if (text) prompts.push(text);
+      }
     }
-    const text = promptText(entry);
-    if (text) prompts.push(text);
+  } finally {
+    fs.closeSync(fd);
   }
-  return { prompts, offset: end };
+  return { prompts, offset: consumed };
 }
 
 /**
@@ -510,6 +581,7 @@ function readNewPrompts(transcriptPath, offset) {
  * last pass, record one sighting per lesson, prune, update promotion.
  */
 function analyzeSession({ root, home = os.homedir(), transcriptPath, projectId: pid, now = Date.now() }) {
+  if (isHomeRoot(root, home)) return { recorded: [], pruned: [], promoted: [], prunedGlobal: [], skipped: 'home' };
   const dir = projectDir(root);
   migrateLegacy(root, { projectId: pid, now });
 
@@ -518,20 +590,24 @@ function analyzeSession({ root, home = os.homedir(), transcriptPath, projectId: 
   if (transcriptPath) {
     const stateFile = path.join(dir, STATE_FILE);
     const state = readJson(stateFile, {}) || {};
-    const cursors = state.cursors || {};
     const key = path.resolve(transcriptPath);
-    const { prompts, offset } = readNewPrompts(key, cursors[key] || 0);
+    const { prompts, offset } = readNewPrompts(key, (state.cursors || {})[key] || 0);
     for (const p of prompts) {
       const cand = analyzePrompt(p);
       if (!cand || recorded.includes(cand.id)) continue; // one sighting per lesson per pass
       touched.push(recordSighting(dir, cand, { projectId: pid, now }));
       recorded.push(cand.id);
     }
-    delete cursors[key];
-    cursors[key] = offset; // re-insert so the newest transcript is last
-    const keys = Object.keys(cursors);
-    for (const k of keys.slice(0, Math.max(0, keys.length - MAX_CURSORS))) delete cursors[k];
-    writeJson(stateFile, { ...readJson(stateFile, {}), cursors });
+    // Only this transcript's cursor changes; other sessions' cursors are taken
+    // from the file as it is now, not as it was when this pass began.
+    updateJson(stateFile, (current) => {
+      const cursors = current.cursors && typeof current.cursors === 'object' ? current.cursors : {};
+      delete cursors[key];
+      cursors[key] = offset; // re-insert so the newest transcript is last
+      const keys = Object.keys(cursors);
+      for (const k of keys.slice(0, Math.max(0, keys.length - MAX_CURSORS))) delete cursors[k];
+      return { ...current, cursors };
+    });
   }
 
   const pruned = prune(dir, now, 'project');
