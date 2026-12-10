@@ -119,6 +119,7 @@ function main() {
   try {
     const payload = parseStdinJson(readStdinSafely());
     const r = decide(payload);
+    require('./lib/gate-ledger.cjs').recordGateHit('research-write-guard', r.block && 'write outside .claude/research/', payload && { tool_name: payload.tool_name, tool_input: payload.tool_input });
     if (r.block) {
       process.stderr.write(`⛔ ${r.reason}\n`);
       process.exit(2);

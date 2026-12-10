@@ -166,7 +166,8 @@ same `--rebuttal`/`new_evidence` path, and the blind judge decides. A peer never
 grading a producer is the bias this skill exists to remove.
 
 **Earn its place:** if the flip log shows round 2 overturning correct round-1 verdicts more often than it fixes
-wrong ones, turn the round off. Measure it; don't argue it.
+wrong ones, turn the round off. Measure it; don't argue it:
+`node scripts/perf/gate-bench.cjs --debate` prints the flip rate and each round1->round2 transition.
 
 ```toon
 config[3]{env,default,meaning}:

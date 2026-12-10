@@ -26,7 +26,10 @@
 // inherited name goes, in every spelling. This runs before any test file loads,
 // so a test that sets one deliberately (in the file, a beforeEach, or a child's
 // env) is unaffected; what is removed is only what the developer's shell leaked.
+// ARCHON_GATE_LEDGER is the exception: jest.config.cjs sets it (to keep test
+// traffic out of the real gate-hit ledger), so it is the suite's value, not a leak.
 for (const name of Object.keys(process.env)) {
+  if (name === 'ARCHON_GATE_LEDGER') continue;
   if (/^(?:ARCHON|AF|AURA_FROG)_/.test(name)) delete process.env[name];
 }
 

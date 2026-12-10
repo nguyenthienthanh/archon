@@ -987,5 +987,37 @@ hooks[28]{event,name,purpose}:
 
 ---
 
+## Measuring the blocking gates (gate-bench + gate-hit ledger)
+
+A gate that blocks the wrong call costs a turn every time it fires. Two cheap
+measurements, no model calls:
+
+```bash
+node archon-os/scripts/perf/gate-bench.cjs                    # every gate on the labelled corpus
+node archon-os/scripts/perf/gate-bench.cjs --gate pre-flight  # one gate
+node archon-os/scripts/perf/gate-bench.cjs --update-baseline  # record an accepted change
+node archon-os/scripts/perf/gate-bench.cjs --ledger           # what the gates did in real use
+node archon-os/scripts/perf/gate-bench.cjs --debate           # independent-verifier round-2 flip rate
+```
+
+- **Corpus** — `scripts/gate-corpus/<gate>.json`: hook payloads labelled
+  `should_block` / `should_allow` with a one-line reason. The file list IS the
+  gate list. Each case runs through the real hook process in a throwaway
+  project; blocked = exit 2. Output per gate: TP/FP/TN/FN, precision, recall,
+  FP rate, mean latency net of node start-up.
+- **Baseline** — `scripts/perf/gate-bench.baseline.json` lists the cases each
+  gate currently gets wrong. The bench exits 1 on any other wrong case. The
+  same check runs in jest (`scripts/__tests__/gate-bench.test.cjs`).
+- **Ledger** — every gate calls `recordGateHit()` (`hooks/lib/gate-ledger.cjs`),
+  which appends `{ts, gate, reason, input_hash}` to `.claude/logs/gate-hits.jsonl`
+  on a block (a hash only, never the input). When the same gate later ALLOWS
+  the same input (a pre-flight bypass, an `.archonignore` edit, a reset rate
+  limit) an `outcome: "allow"` row is added; `--ledger` counts those inputs as
+  probable false positives. `ARCHON_GATE_LEDGER=<path>` moves the file,
+  `ARCHON_GATE_LEDGER=false` turns it off. The claim-scope gate is PostToolUse
+  and cannot be retried on the same text, so it records hits only.
+
+---
+
 **Last Updated:** 2026-04-06
 **Status:** Active hooks system (51 hooks)

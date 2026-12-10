@@ -132,6 +132,8 @@ function runHookMode() {
 
   const gate = evaluateScope(scanned);
   if (!gate.blocked) return 0;
+  // Block-only: a PostToolUse verdict cannot be retried on the same text, so there is no allow to pair it with.
+  require(path.join(__dirname, '../hooks/lib/gate-ledger.cjs')).recordGateHit('claim-scope', `${gate.verdict}: ${gate.reasons.join(', ')}`, text);
 
   const lines = [
     `⛔ Claim-scope gate: ${gate.verdict} — this result generalizes beyond its evidence.`,
@@ -314,5 +316,5 @@ if (require.main === module) {
   // exitCode, not process.exit(): exit() can cut stdout at the 64 KB pipe buffer.
   process.exitCode = main(process.argv);
 } else {
-  module.exports = { toolResponseText, main };
+  module.exports = { toolResponseText, main, debateLogPath };
 }

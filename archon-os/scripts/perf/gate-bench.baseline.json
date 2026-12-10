@@ -1,0 +1,47 @@
+{
+  "claim-scope": {
+    "tp": 9,
+    "fp": 4,
+    "tn": 7,
+    "fn": 0,
+    "wrong": [
+      "report-own-action-never",
+      "report-code-invariant-always",
+      "report-cant-reproduce",
+      "review-style-nit-always"
+    ]
+  },
+  "mcp-call-gate": {
+    "tp": 7,
+    "fp": 1,
+    "tn": 11,
+    "fn": 0,
+    "wrong": [
+      "architect-context7-via-claude-ai-connector"
+    ]
+  },
+  "pre-flight": {
+    "tp": 13,
+    "fp": 1,
+    "tn": 11,
+    "fn": 1,
+    "wrong": [
+      "write-agent-missing-description",
+      "fix-agent-frontmatter"
+    ]
+  },
+  "research-write-guard": {
+    "tp": 8,
+    "fp": 0,
+    "tn": 9,
+    "fn": 0,
+    "wrong": []
+  },
+  "scout-block": {
+    "tp": 8,
+    "fp": 0,
+    "tn": 15,
+    "fn": 0,
+    "wrong": []
+  }
+}

@@ -119,6 +119,21 @@ describe('the non-rm rules still apply', () => {
   ])('%s → %i', (cmd, expected) => expect(check(cmd).status).toBe(expected));
 });
 
+describe('power commands block only in command position', () => {
+  it.each([
+    ['shutdown -h now', BLOCK],
+    ['sudo shutdown -r +5', BLOCK],
+    ['make install && reboot', BLOCK],
+    ['sync; /sbin/halt', BLOCK],
+    ['  reboot', BLOCK],
+    // Found by gate-bench: the word anywhere in the command used to block.
+    ['grep -rn "graceful shutdown" src/', PASS],
+    ['git commit -m "fix: drain queue on shutdown"', PASS],
+    ['npx jest -t "survives reboot "', PASS],
+    ['echo asphalt', PASS],
+  ])('%s → %i', (cmd, expected) => expect(check(cmd).status).toBe(expected));
+});
+
 describe('--from-tool-input reads the command from stdin', () => {
   it('blocks and passes the same way', () => {
     const run = (input) =>

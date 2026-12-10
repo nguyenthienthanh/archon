@@ -155,9 +155,11 @@ const CMD_HARD_BLOCK = [
   'mkfs\\.[a-z0-9]+',
   'dd[[:space:]]+if=/dev/(zero|random|urandom)[[:space:]]+of=',
   ':\\(\\)\\{[[:space:]]*:\\|:&[[:space:]]*\\};:',
-  'shutdown',
-  'reboot([[:space:]]|$)',
-  'halt([[:space:]]|$)',
+  // Power commands in command position only — the bare word used to match
+  // anywhere, so `grep shutdown`, a commit message, or `asphalt` was blocked.
+  '(^|[;&|(]|sudo|exec|nohup)[[:space:]]*(/[^[:space:]]*/)?shutdown([[:space:]]|$)',
+  '(^|[;&|(]|sudo|exec|nohup)[[:space:]]*(/[^[:space:]]*/)?reboot([[:space:]]|$)',
+  '(^|[;&|(]|sudo|exec|nohup)[[:space:]]*(/[^[:space:]]*/)?halt([[:space:]]|$)',
   'init[[:space:]]+0',
   'chmod[[:space:]]+-R[[:space:]]+777[[:space:]]+/',
   'chown[[:space:]]+-R[[:space:]]+root',
@@ -264,9 +266,9 @@ const HOME_CREDENTIAL_DIRS = ['.ssh', '.aws', '.gnupg', '.config/gcloud', 'Libra
 function checkPathSafety(target, { cwd = process.cwd(), home = process.env.HOME } = {}) {
   if (!target) return PASS;
 
-  if (/\.\.\/[\s\S]*\.\.\//.test(target)) {
-    return verdict(2, `preflight:path-safety FAIL: traversal pattern in ${target}`);
-  }
+  // Judged after canonicalization (below): a `../../` that lands back inside
+  // the repo is a monorepo hop, not an escape.
+  const traversal = /\.\.\/[\s\S]*\.\.\//.test(target);
   if (SYSTEM_FILES.has(target) || SYSTEM_DIRS.some((d) => target.startsWith(d))) {
     return verdict(2, `preflight:path-safety FAIL: system path ${target}`);
   }
@@ -291,6 +293,7 @@ function checkPathSafety(target, { cwd = process.cwd(), home = process.env.HOME 
 
   const sandboxes = [repoRoot, realpathLoose('/tmp'), realpathLoose('/var/tmp'), '/tmp', '/var/tmp', homeC];
   if (abs === repoRoot || sandboxes.some((root) => abs.startsWith(`${root}/`))) return PASS;
+  if (traversal) return verdict(2, `preflight:path-safety FAIL: traversal pattern in ${target}`);
   return verdict(1, `preflight:path-safety WARN: ${target} resolves outside repo + sandbox dirs`);
 }
 
