@@ -416,6 +416,27 @@ describe('compact-handoff', () => {
       expect(failedAttempts(null)).toEqual([]);
     });
 
+    // Review of PR #86: the first 100 chars of a failed command went into the
+    // handoff JSON as-is, credentials included. Fake token built at run time.
+    it('failedAttempts redacts credentials before truncating', () => {
+      const { failedAttempts } = require('../../archon-os/hooks/compact-handoff.cjs');
+      const ghToken = 'gh' + 'p_' + 'FAKEfake'.repeat(4) + 'FAKE';
+      const opaque = 'opaque' + 'Secret' + '42xyz';
+      const file = writeTranscript([
+        { type: 'assistant', message: { content: [{ type: 'tool_use', id: 't1', name: 'Bash',
+          input: { command: `curl -H "Authorization: token ${ghToken}" https://api.example.test/x` } }] } },
+        { type: 'user', message: { content: [{ type: 'tool_result', tool_use_id: 't1', is_error: true, content: `401 for ${ghToken}` }] } },
+        { type: 'assistant', message: { content: [{ type: 'tool_use', id: 't2', name: 'Bash',
+          input: { command: `deploy --password=${opaque} --env prod` } }] } },
+        { type: 'user', message: { content: [{ type: 'tool_result', tool_use_id: 't2', is_error: true, content: 'denied' }] } },
+      ]);
+      const out = failedAttempts(file).join('\n');
+      expect(out).not.toContain(ghToken.slice(0, 12));
+      expect(out).not.toContain(opaque);
+      expect(out).toContain('[REDACTED]');
+      expect(out).toMatch(/^Bash `curl -H/m);
+    });
+
     it('handoff renders "Tried and failed" and "Not tried yet"; manual entries survive an auto save', () => {
       const t = writeTranscript([
         { type: 'custom-title', customTitle: 'Gamma' },

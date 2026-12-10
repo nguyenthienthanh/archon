@@ -54,6 +54,11 @@ All notable changes to Archon OS will be documented in this file.
   (repeatable), plus the tool calls whose result was an error, read from the transcript. An
   auto save keeps what a manual handoff wrote. Each handoff records its worktree, so one from
   another worktree or project is never resumed, listed or shown.
+- **Handoff "Tried and failed" is redacted.** The first 100 characters of a failed command (a
+  `curl -H "Authorization: token …"`, a `--password=…`) and its error line were written to
+  `.claude/handoffs/*.json` as-is. Both now go through `redactText` before clipping. Redaction is
+  one module, `hooks/lib/redact.cjs` (`sanitizeForAudit` moved there from `mcp-call-gate`, which
+  now also recognises `gho_/ghs_/ghu_/ghr_` and `github_pat_` tokens).
 - **`/run` sizing:** when signals disagree, the highest size any signal reaches wins. A change
   touching auth, input, queries, paths, crypto, secrets or a public contract is at least
   standard.

@@ -55,6 +55,9 @@ const path = require('path');
 const { readHookInputCompat, findProjectRoot, findPluginRoot, atomicWrite } = require('./lib/hook-runtime.cjs');
 const { resolveMcpAuditFile } = require('./lib/security-dir.cjs');
 const { resolveSessionId } = require('./lib/config-utils.cjs');
+// Audit redaction lives in lib/redact.cjs (in-process; no shell, no jq), shared
+// with compact-handoff so there is one implementation.
+const { sanitizeForAudit, UNSANITIZED_PLACEHOLDER, MAX_AUDIT_DEPTH } = require('./lib/redact.cjs');
 
 const PLUGIN_ROOT = findPluginRoot();
 const PLUGIN_JSON = path.join(PLUGIN_ROOT, '.claude-plugin', 'plugin.json');
@@ -291,50 +294,6 @@ function findDestructiveSql(toolInput) {
     if (hit) return hit;
   }
   return null;
-}
-
-// ---------- audit redaction (in-process; no shell, no jq, no timeout) ----------
-
-const REDACTED = '[REDACTED]';
-const UNSANITIZED_PLACEHOLDER = '[unsanitized-dropped]';
-const MAX_AUDIT_STRING = 1024;
-const MAX_AUDIT_DEPTH = 32;
-const SECRET_KEY_RE = /authorization|x-api-key|token|secret|password|api[-_]?key|bearer/i;
-const SECRET_VALUE_RES = [
-  /^Bearer\s+[A-Za-z0-9._~+/=-]{20,}/,
-  /AKIA[0-9A-Z]{16}|sk-[A-Za-z0-9]{32,}|sk-ant-[A-Za-z0-9_-]{40,}|ghp_[A-Za-z0-9]{36}|xox[baprs]-[A-Za-z0-9-]{10,}|AIza[0-9A-Za-z_-]{35}/,
-];
-
-function redactValue(value, depth) {
-  if (typeof value === 'string') {
-    // Secrets first, length second: truncating first would keep a credential
-    // that happens to sit in the first kilobyte of a long string.
-    if (SECRET_VALUE_RES.some(re => re.test(value))) return REDACTED;
-    return value.length > MAX_AUDIT_STRING ? value.slice(0, MAX_AUDIT_STRING - 3) + '...' : value;
-  }
-  if (!value || typeof value !== 'object') return value;
-  if (depth >= MAX_AUDIT_DEPTH) return '[TRUNCATED]';
-  if (Array.isArray(value)) return value.map(v => redactValue(v, depth + 1));
-  const out = {};
-  for (const [key, v] of Object.entries(value)) {
-    out[key] = SECRET_KEY_RE.test(key) ? REDACTED : redactValue(v, depth + 1);
-  }
-  return out;
-}
-
-// Tool arguments → what may be written to the audit log. Never returns the
-// input it could not understand: the fallback is a placeholder, because an
-// audit log holding one clear-text credential is worse than one missing a row's
-// arguments.
-function sanitizeForAudit(toolInput) {
-  try {
-    if (toolInput === undefined || toolInput === null) return {};
-    const value = typeof toolInput === 'string' ? JSON.parse(toolInput) : toolInput;
-    if (!value || typeof value !== 'object') return { _raw: UNSANITIZED_PLACEHOLDER };
-    return redactValue(value, 0);
-  } catch {
-    return { _raw: UNSANITIZED_PLACEHOLDER };
-  }
 }
 
 // ---------- IO-bound helpers ----------

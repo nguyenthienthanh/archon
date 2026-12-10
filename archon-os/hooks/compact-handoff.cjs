@@ -45,6 +45,7 @@ const fs = require('fs');
 const path = require('path');
 const { findProjectRoot } = require('./lib/hook-runtime.cjs');
 const turnIndex = require('./lib/turn-index.cjs');
+const { redactText } = require('./lib/redact.cjs');
 
 const DEFAULT_THRESHOLD = 70;
 /**
@@ -552,8 +553,10 @@ function failedAttempts(transcriptPath, limit = FAILED_ATTEMPTS_LIMIT) {
         uses.set(c.id, { name: c.name, target: i.command || i.file_path || i.pattern || i.url || i.skill || '' });
       } else if (c.type === 'tool_result' && c.is_error === true) {
         const use = uses.get(c.tool_use_id) || { name: 'tool', target: '' };
-        const err = clip(resultText(c.content).trim().split('\n')[0], 120);
-        const target = use.target ? ` \`${clip(String(use.target).replace(/\s+/g, ' '), 100)}\`` : '';
+        // Redact before clipping: a cut could keep half a token the pattern
+        // then no longer recognises. This text is written to .claude/handoffs/.
+        const err = clip(redactText(resultText(c.content).trim().split('\n')[0]), 120);
+        const target = use.target ? ` \`${clip(redactText(String(use.target).replace(/\s+/g, ' ')), 100)}\`` : '';
         failed.push(`${use.name}${target} → ${err || 'error'}`);
       }
     }
