@@ -76,7 +76,7 @@ cmd_prepare() {
   subst "$PLUGIN_JSON"      "s/(\"version\"\s*:\s*\")\Q$OLD\E(\")/\${1}$NEW\${2}/g"
   subst "$MARKETPLACE_JSON" "s/(\"version\"\s*:\s*\")\Q$OLD\E(\")/\${1}$NEW\${2}/g"
   # package.json — file mà `npm publish` đọc version từ đó. Trước v3.8.0-alpha.13 nó
-  # KHÔNG nằm trong danh sách canonical nào (cả release.sh lẫn sync-version.sh), nên
+  # KHÔNG nằm trong danh sách canonical nào (release.sh, lẫn sync-version.sh đã xoá), nên
   # mỗi lần phát hành phải nhớ sửa tay; quên là npm lệch khỏi plugin.json.
   # Match ANY prior version, not $OLD: alpha.3 shipped with package.json still on
   # alpha.2, and an $OLD-only replace then no-ops forever. Verified right after.

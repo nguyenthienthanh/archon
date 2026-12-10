@@ -70,7 +70,7 @@ agent[20]{rule,priority,agents}:
   error-handling-standard,critical,All dev agents
   dependency-management,high,architect/devops
   codebase-consistency,high,All agents
-  db-access-policy,critical,"DB MCPs — architect/tdd-engineer only, read-only default, destructive ops hard-blocked (rc.1)"
+  db-access-policy,critical,"DB MCPs — destructive SQL refused by mcp-call-gate (override ARCHON_DB_ALLOW_DESTRUCTIVE=1); writes not gated"
   mcp-security-policy,critical,"All MCPs — per-agent allowlist + sanitized audit + soft/hard rate limits (rc.1)"
 ```
 

@@ -377,6 +377,9 @@ git update-ref -d <ref>                             # discard
 
 **Actions:**
 - ✅ Per-agent allowlist from agent frontmatter `mcp_servers:` (not declared ⇒ all allowed) — violation exits 2
+- ✅ Destructive SQL (`DROP …`, `TRUNCATE …`, `ALTER … DROP …`, `DELETE FROM …` without `WHERE`) sent to a
+  server whose name looks like a database (postgres, mysql, sqlite, supabase, …) exits 2 and is audited
+  as `destructive_op_blocked`. `ARCHON_DB_ALLOW_DESTRUCTIVE=1` lets it through
 - ✅ Rate limit **only** for servers named in `plugin.json#mcp_rate_limits`; other MCP servers (your own,
   other plugins') are never counted or blocked. Soft warning at 80%, block (exit 2) at 100%
 - ✅ Counters are per session (stdin `session_id`) in `.claude/logs/.mcp-rate-counter.json`
@@ -770,7 +773,7 @@ User: "Implement JWT authentication for the API"
 ```
 
 **Script:** `hooks/subagent-init.cjs`
-**Session State:** `hooks/lib/session-state.cjs`
+**Session State:** `hooks/lib/config-utils.cjs` (`readSessionState` / `getSessionTempPath`)
 
 ---
 

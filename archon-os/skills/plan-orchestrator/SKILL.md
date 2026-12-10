@@ -133,7 +133,7 @@ Every backing script that writes a node file must:
 | `freeze-branch.sh` | freeze | Cascade-freeze descendants. Save checkpoint, refuse on done/archived. |
 | `thaw-branch.sh` | thaw | Reverse freeze. Validate blocker resolved + git-diff compatibility per §21.6. |
 | `archive-feature.sh` | archive | Compress completed T2 to summary + move originals to `archive/`. |
-| `conflicts-scan.sh` | conflicts | Wrap L1+L2 detection (conflict-detector hook). List/show/resolve/history/check. |
+| `conflicts-scan.sh` | conflicts | Wrap L1 file-overlap detection (conflict-detector hook). List/show/resolve/history/check. |
 | `replan-node.sh` | replan | Mutate target + descendants. Budget-aware (refuse if `replan_count >= replan_budget`). |
 | `promote-node.sh` | promote | Bubble T4 discovery up to T2/T1 — append to `discoveries[]`, increment revision. |
 | `undo-decision.sh` | undo | Restore latest `.claude/plans/checkpoints/<id>.*.json` (LIFO). |

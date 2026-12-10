@@ -17,8 +17,11 @@ const {
   normalizeCounters,
   computeUsage,
   SESSION_WINDOW_MS,
-  DEFAULT_LIMITS,
 } = require('../../archon-os/hooks/mcp-call-gate.cjs');
+
+// A typical configured entry (plugin.json#mcp_rate_limits.context7). The gate
+// has no built-in default: an unconfigured server is not rate-limited at all.
+const DEFAULT_LIMITS = { max_calls_per_minute: 30, max_calls_per_session: 200 };
 
 describe('mcp-call-gate — tool name resolution (P0-1 core)', () => {
   it('resolves the tool name from the stdin payload object', () => {

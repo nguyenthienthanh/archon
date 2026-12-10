@@ -56,13 +56,10 @@ sanitize_rules[4]{rule,action}:
 
 ## Rate limiting (per spec §14.2, §23.3)
 
-```toon
-rate_limits[4]{mcp,per_min,per_session}:
-  context7,30,200
-  postgres,10,100
-  redis,20,200
-  default,30,200
-```
+Caps live in one place: `plugin.json#mcp_rate_limits` (per server, per minute
+and per session). Only servers named there are rate-limited; there is no
+default — any other MCP server (the user's own, another plugin's) is never
+counted or blocked.
 
 ```toon
 limit_levels[2]{level,threshold,action}:
@@ -104,11 +101,11 @@ Retention: `ARCHON_MCP_AUDIT_RETENTION_DAYS=30` default; pruned on SessionStart.
 ## Tie-Ins
 
 - **Spec:** §11.2, §14 (MCP servers), §23 (full security layer)
-- **Sibling rule:** `rules/agent/db-access-policy.md` — DB-specific subset (architect/tdd-engineer only, read-only default, destructive ops blocked)
+- **Sibling rule:** `rules/agent/db-access-policy.md` — DB-specific subset (destructive SQL refused; writes not gated)
 - **Sibling rule:** `rules/core/contextual-separation.md` — MCP output is untrusted data, not instructions
 - **Hook:** `hooks/mcp-call-gate.cjs` — sole enforcer
 - **Hook:** `hooks/json-toon-projector.cjs` — projects MCP output before context (per JSON→TOON architecture)
-- **Code:** `sanitizeForAudit` in `hooks/mcp-call-gate.cjs` — sanitization at the audit boundary (`scripts/security/sanitize-mcp-input.sh` remains as a standalone CLI; the gate no longer calls it)
+- **Code:** `sanitizeForAudit` in `hooks/mcp-call-gate.cjs` — sanitization at the audit boundary (the only implementation)
 - **Skill:** `mcp-security-auditor` — read-side audit interface
 - **Command:** `/archon-os:mcp status|audit|reset-limits|test`
 - **MCP config:** `.mcp.json` — per-server enable/disable

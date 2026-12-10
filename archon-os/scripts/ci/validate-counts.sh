@@ -43,23 +43,17 @@ MANIFESTS=(
 MISMATCHES=0
 
 # -----------------------------------------------------------------------------
-# Count actual files
+# Count actual files — definitions live in scripts/lib/component-counts.sh,
+# shared with generate-stats.sh.
 # -----------------------------------------------------------------------------
 
-# Agents: .md files in agents/ excluding README.md
-ACTUAL_AGENTS=$(find "$BASE_DIR/agents" -maxdepth 1 -name '*.md' ! -name 'README.md' | wc -l | tr -d ' ')
-
-# Skills: SKILL.md files under skills/
-ACTUAL_SKILLS=$(find "$BASE_DIR/skills" -name 'SKILL.md' | wc -l | tr -d ' ')
-
-# Rules: .md files in rules/ excluding README.md
-ACTUAL_RULES=$(find "$BASE_DIR/rules" -name '*.md' ! -name 'README.md' | wc -l | tr -d ' ')
-
-# Commands: .md files in commands/ and commands/*/ excluding README.md
-ACTUAL_COMMANDS=$(find "$BASE_DIR/commands" -name '*.md' ! -name 'README.md' | wc -l | tr -d ' ')
-
-# Hooks: .cjs files in hooks/ (not in hooks/lib/)
-ACTUAL_HOOKS=$(find "$BASE_DIR/hooks" -maxdepth 1 -name '*.cjs' | wc -l | tr -d ' ')
+. "$BASE_DIR/scripts/lib/component-counts.sh"
+archon_count_components "$BASE_DIR"
+ACTUAL_AGENTS=$COUNT_AGENTS
+ACTUAL_SKILLS=$COUNT_SKILLS
+ACTUAL_RULES=$COUNT_RULES
+ACTUAL_COMMANDS=$COUNT_COMMANDS
+ACTUAL_HOOKS=$COUNT_HOOKS
 
 # -----------------------------------------------------------------------------
 # Extract expected counts from CLAUDE.md's Resources TOON block — the declared
@@ -164,8 +158,8 @@ done
 # ends by the counts themselves: equal ⇒ clean, one stray file ⇒ mismatch.
 echo ""
 echo -e "  ${BOLD}Registration surface (no stray .md where Claude Code registers files):${NC}"
-REGISTERED_AGENTS=$(find "$BASE_DIR/agents" -name '*.md' | wc -l | tr -d ' ')
-REGISTERED_COMMANDS=$(find "$BASE_DIR/commands" -name '*.md' | wc -l | tr -d ' ')
+REGISTERED_AGENTS=$COUNT_REGISTERED_AGENT_FILES
+REGISTERED_COMMANDS=$COUNT_REGISTERED_COMMAND_FILES
 for pair in "agents/:$REGISTERED_AGENTS:$ACTUAL_AGENTS" "commands/:$REGISTERED_COMMANDS:$ACTUAL_COMMANDS"; do
   dir="${pair%%:*}"; rest="${pair#*:}"; registered="${rest%%:*}"; real="${rest##*:}"
   if [ "$registered" -eq "$real" ]; then

@@ -17,8 +17,9 @@
  * Wall time depends on machine load; the process count does not. Compare
  * timings only between runs taken back to back on the same machine.
  *
- * Unlike baseline-hook-fanout.sh (per-hook latency of ten hand-picked hooks),
- * this measures whole events as registered.
+ * It replaced baseline-hook-fanout.sh (serial per-hook latency of ten
+ * hand-picked hooks), which went stale as hooks.json changed: this measures
+ * whole events as registered.
  *
  * USAGE
  *   node archon-os/scripts/perf/hook-bench.cjs [--runs 9] [--json] [--count-only]

@@ -65,9 +65,12 @@ Before every Write to `.claude/logs/runs/{id}/phase-{N}/`:
 
 ### At the hook level
 
-`hooks/phase-checkpoint.cjs` already creates git-commit checkpoints per phase. Leverage this:
-- Git tag: `phase-N-approved-{timestamp}`
-- Any edit touching a file in the tagged checkpoint path triggers a guard check
+`hooks/phase-checkpoint.cjs` can snapshot the working tree before phases 2, 3
+and 4 — **opt-in** (`ARCHON_CHECKPOINT=true`, off by default). A snapshot is a
+commit object under `refs/archon/checkpoints/pre-phase-<N>-<timestamp>`: it is
+not on any branch, does not move HEAD, does not touch the index, and is not
+pushed by a plain `git push`. There is no per-approval tag and no hook guard on
+edits to an approved phase; enforcement is the rule level below.
 
 ### At the rule level
 
@@ -101,4 +104,4 @@ This rule tells Claude the policy. Compliance depends on orchestrator respecting
 - `rules/workflow/cross-review-workflow.md` — reviewer trusts the frozen state
 - `skills/run-orchestrator/SKILL.md` — enforces the reopen ceremony
 - `skills/session-continuation/SKILL.md` — handoff/resume respects frozen state
-- `hooks/phase-checkpoint.cjs` — git-level checkpoint infrastructure
+- `hooks/phase-checkpoint.cjs` — opt-in (`ARCHON_CHECKPOINT`) snapshots under `refs/archon/checkpoints/`

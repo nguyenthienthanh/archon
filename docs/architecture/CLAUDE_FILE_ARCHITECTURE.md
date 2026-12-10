@@ -165,8 +165,8 @@ Update when changing core Archon OS behavior:
 
 **How:**
 1. Update `archon-os/CLAUDE.md` in repository
-2. Bump version: `./scripts/sync-version.sh X.Y.Z`
-3. Update CHANGELOG.md
+2. Write the notes under `## [Unreleased]` in `docs/reference/CHANGELOG.md`
+3. Bump version: `bash archon-os/scripts/release.sh prepare X.Y.Z "<title>"`
 4. Users update via: `/plugin update archon-os@archon`
 
 ### When to Update Project Context

@@ -85,6 +85,13 @@ describe('mcp-call-gate — pickRateLimits / planCall', () => {
     broken: { max_calls_per_minute: 0 },
   };
 
+  // The gate never reads a `default` entry (only configured servers are
+  // limited), so plugin.json must not carry one that looks like it applies.
+  it('plugin.json#mcp_rate_limits has no unused `default` entry', () => {
+    const pj = JSON.parse(fs.readFileSync(path.join(__dirname, '../../archon-os/.claude-plugin/plugin.json'), 'utf8'));
+    expect(Object.keys(pj.mcp_rate_limits)).not.toContain('default');
+  });
+
   it('returns only an own, well-formed entry — never the default', () => {
     expect(pickRateLimits(cfg, 'figma')).toBe(cfg.figma);
     expect(pickRateLimits(cfg, 'claude-in-chrome')).toBeNull();

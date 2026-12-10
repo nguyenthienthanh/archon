@@ -32,16 +32,7 @@ for arg in "$@"; do
 done
 
 # Resolve project root (walk up from PWD looking for .claude/ or .git/ marker).
-# Matches hooks/lib/hook-runtime.cjs#findProjectRoot.
-find_project_root() {
-    if [ -n "$ARCHON_PROJECT_ROOT" ]; then echo "$ARCHON_PROJECT_ROOT"; return; fi
-    local d="${1:-$PWD}"
-    while [ "$d" != "/" ] && [ -n "$d" ]; do
-        if [ -d "$d/.claude" ] || [ -d "$d/.git" ]; then echo "$d"; return; fi
-        d=$(dirname "$d")
-    done
-    echo "${1:-$PWD}"
-}
+. "$(dirname "${BASH_SOURCE[0]}")/lib/project-root.sh"
 PROJECT_ROOT=$(find_project_root)
 PLANS_DIR="${PROJECT_ROOT}/.claude/plans"
 MEMORY_DIR="${PROJECT_ROOT}/.claude/memory"

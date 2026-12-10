@@ -34,7 +34,7 @@ resolutions[6]{path,trigger,result}:
 
 ## When invoked
 
-- `pre-dispatch-conflict-check` hook detects L1/L2 overlap and emits a CONFLICT-NNNNN record
+- `pre-dispatch-conflict-check` hook detects L1 (file) overlap and emits a CONFLICT-NNNNN record
 - `post-execute-conflict-rescan` hook fires when a blocker reaches `done` and frozen siblings need re-evaluation
 - User runs `/archon-os:plan-conflicts resolve <CONFLICT-ID>`
 
@@ -54,7 +54,7 @@ IF conflict.layer == L1 AND blocker.status == done:
   IF still_overlaps:    → auto_discard (frozen → planned + replan_required)
   ELSE:                 → auto_thaw (frozen → planned)
 
-IF conflict.layer == L2:
+IF conflict.layer == L2:          ← not implemented; no detector emits L2 today
   → check if DAG reordering would resolve (one task depends_on the other)
   IF feasible:           → sequential_reorder (mutate parent's children order)
   ELSE:                  → freeze + escalate

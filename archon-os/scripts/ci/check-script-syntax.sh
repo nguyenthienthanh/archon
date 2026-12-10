@@ -22,10 +22,8 @@
 # `mapfile` (a missing COMMAND, not bad grammar). Pass 3 is what catches it, on
 # any OS.
 #
-# Exempt from pass 3 (and only pass 3), each with a reason. An exemption that no
-# longer matches anything is itself a failure, so this list cannot rot.
-#   scripts/conflicts/check-l2-syntactic.sh — `declare -A`. Owner decision
-#       pending on whether the L2 check is kept at all; do not paper over it.
+# No exemptions. The one there was (check-l2-syntactic.sh, `declare -A`) went
+# with the script; a new bash-4 construct is fixed, not exempted.
 #
 # Env:  SYNTAX_BASH=<path>  shell used for pass 1 (default: /bin/bash, else bash)
 # Exit: 0 clean · 1 at least one failure · 2 usage error
@@ -34,16 +32,10 @@ set -uo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/../../.." && pwd)"
 
-BASH4_EXEMPT_SUFFIXES=(
-  "scripts/conflicts/check-l2-syntactic.sh"
-)
-
 if [ "$#" -gt 0 ]; then
   ROOTS=("$@")
-  EXPLICIT_ROOTS=1
 else
   ROOTS=("$REPO_ROOT/archon-os/scripts" "$REPO_ROOT/scripts")
-  EXPLICIT_ROOTS=0
 fi
 for r in "${ROOTS[@]}"; do
   [ -d "$r" ] || { echo "✗ not a directory: $r" >&2; exit 2; }
@@ -75,14 +67,6 @@ is_shell_file() {
   return 1
 }
 
-is_bash4_exempt() {
-  local s
-  for s in "${BASH4_EXEMPT_SUFFIXES[@]}"; do
-    case "$1" in *"$s") return 0 ;; esac
-  done
-  return 1
-}
-
 # One ERE per bash-4-only construct. Each is anchored tightly enough not to fire
 # on look-alikes: `tr ';|&()'` is not `|&`, `${x%,}` is not `${x,}`.
 BASH4_PATTERNS=(
@@ -99,8 +83,6 @@ for pat in "${BASH4_PATTERNS[@]}"; do
   BASH4_GREP_ARGS+=(-e "$pat")
 done
 
-EXEMPT_USED=""
-
 echo "→ bash -n  (${BASH_BIN}: $("$BASH_BIN" -c 'echo $BASH_VERSION' 2>/dev/null))"
 while IFS= read -r f; do
   is_shell_file "$f" || continue
@@ -115,13 +97,9 @@ while IFS= read -r f; do
   # explaining why it avoids it.
   hits=$(grep -nE "${BASH4_GREP_ARGS[@]}" "$f" 2>/dev/null | grep -vE '^[0-9]+:[[:space:]]*#' || true)
   if [ -n "$hits" ]; then
-    if is_bash4_exempt "$f"; then
-      EXEMPT_USED="${EXEMPT_USED}${f}"$'\n'
-    else
-      echo "✗ bash 4+ construct (macOS /bin/bash is 3.2): $f"
-      printf '%s\n' "$hits" | sed 's/^/    /'
-      FAIL=$((FAIL + 1))
-    fi
+    echo "✗ bash 4+ construct (macOS /bin/bash is 3.2): $f"
+    printf '%s\n' "$hits" | sed 's/^/    /'
+    FAIL=$((FAIL + 1))
   fi
 done < <(find "${ROOTS[@]}" -type f -not -path '*/node_modules/*' | LC_ALL=C sort)
 
@@ -134,21 +112,6 @@ while IFS= read -r f; do
     FAIL=$((FAIL + 1))
   fi
 done < <(find "${ROOTS[@]}" -type f -name '*.cjs' -not -path '*/node_modules/*' | LC_ALL=C sort)
-
-# An exemption must still be earning its place — but only when scanning the
-# default roots; a caller pointing at some other directory has no such file.
-if [ "$EXPLICIT_ROOTS" -eq 0 ]; then
-  for s in "${BASH4_EXEMPT_SUFFIXES[@]}"; do
-    case "$EXEMPT_USED" in
-      *"$s"$'\n'*) echo "  (exempt from bash-3.2 lint: $s)" ;;
-      *)
-        echo "✗ stale exemption: '$s' no longer uses a bash 4+ construct (or is gone)."
-        echo "    Remove it from BASH4_EXEMPT_SUFFIXES in $(basename "$0")."
-        FAIL=$((FAIL + 1))
-        ;;
-    esac
-  done
-fi
 
 # A gate that scanned nothing must not report green.
 if [ "$SH_COUNT" -eq 0 ] && [ "$CJS_COUNT" -eq 0 ]; then

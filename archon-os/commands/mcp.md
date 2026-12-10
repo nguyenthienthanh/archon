@@ -52,7 +52,7 @@ audit_summary{window,total,success,blocked,rate_limit_hits,top_agent,top_mcp}:
 blocked[3]{ts,agent,mcp,reason}:
   2026-05-07T10:30,backend,postgres,destructive_op_blocked
   2026-05-07T11:45,frontend,figma,allowlist_violation
-  2026-05-07T12:10,architect,redis,destructive_op_blocked
+  2026-05-07T12:10,architect,supabase,destructive_op_blocked
 ```
 
 ## Protocol — `reset-limits`

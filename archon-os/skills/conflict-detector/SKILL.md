@@ -1,6 +1,6 @@
 ---
 name: conflict-detector
-description: "Detects file and function overlap between a proposed plan task and its pending sibling tasks. Use when about to dispatch a plan task, or on /archon-os:plan conflicts check."
+description: "Detects file overlap between a proposed plan task and its pending sibling tasks. Use when about to dispatch a plan task, or on /archon-os:plan conflicts check."
 allowed-tools: Bash, Read, Glob, Grep
 effort: low
 user-invocable: false
@@ -13,30 +13,30 @@ user-invocable: false
 
 # Conflict Detector
 
-**STATUS — v3.7.0-beta.2.** L1+L2 functional; L3+L4 stubbed pending LLM-dispatch infrastructure in rc.1.
+**STATUS.** Only L1 (file overlap) exists and runs. L2 (function/region
+overlap) is not implemented: its regex script never ran — L1 always reports
+confidence 1.0 and L2 was only tried below 0.95 — and, run by hand, it compared
+a file's symbols with themselves, so any file with a declaration "overlapped".
+It was removed rather than kept as a placeholder. L3+L4 are stubbed.
 
 ## Five conflict types (per spec §21.1)
 
 ```toon
-types[5]{type,definition,detection_layer,cost}:
-  C1,File-level overlap,L1,free
-  C2,Function/region overlap,L2,cheap (~10ms regex)
-  C3,Schema/contract conflict,L2,cheap
-  C4,Semantic intent conflict,L3,LLM (stubbed in beta.2)
-  C5,Architectural conflict,L4,LLM-rare (stubbed in beta.2)
+types[5]{type,definition,detection_layer,status}:
+  C1,File-level overlap,L1,implemented (free)
+  C2,Function/region overlap,L2,not implemented
+  C3,Schema/contract conflict,L2,not implemented
+  C4,Semantic intent conflict,L3,stubbed
+  C5,Architectural conflict,L4,stubbed
 ```
 
 ## Layer dispatch (per spec §21.3)
 
 ```
 ON dispatch_request(task):
-    L1 = check-l1-files.sh         ← always run, free
-    IF L1.overlap AND L1.confidence >= 0.95:
+    L1 = check-l1-files.sh         ← always run, free; exact file-set intersection
+    IF L1.overlap:
       RETURN conflict(L1)
-    IF L1.overlap (low confidence):
-      L2 = check-l2-syntactic.sh   ← drill into overlapping files
-      IF L2.overlap:
-        RETURN conflict(L2)
 
     IF task.tier <= 2 OR task.creates_new_pattern:
       L4 = check-architectural (LLM, stubbed)  ← skipped in beta.2
@@ -51,14 +51,14 @@ ON dispatch_request(task):
 
 ## Disable
 
-Set `ARCHON_CONFLICT_LLM_DISABLED=true` to short-circuit L3+L4 dispatch even after they land in rc.1+ — useful for cost-sensitive sessions. L1+L2 (deterministic bash) always run; the env var only affects the LLM-backed layers. In v3.7.0-beta.2 / rc.1 it is effectively a no-op because L3+L4 are already stubbed; documented for forward compatibility with v3.7.x patch releases.
+Set `ARCHON_CONFLICT_LLM_DISABLED=true` to short-circuit L3+L4 dispatch even after they land in rc.1+ — useful for cost-sensitive sessions. L1 (deterministic bash) always runs; the env var only affects the LLM-backed layers. In v3.7.0-beta.2 / rc.1 it is effectively a no-op because L3+L4 are already stubbed; documented for forward compatibility with v3.7.x patch releases.
 
 ## Behavior
 
 1. Resolve proposed task's `artifacts[].path` from its plan node frontmatter
 2. Resolve pending-confirm siblings (status: planned with parent T3 active, or status: blocked-on-confirm)
 3. Run `scripts/conflicts/check-l1-files.sh` with task + siblings artifact lists
-4. If L1 returns overlap with confidence < 0.95 OR file-overlap is ambiguous → run `check-l2-syntactic.sh` on the overlapping files
+4. L1 overlap is the conflict — there is no L2 drill-down
 5. **L3 (semantic)**: in beta.2, return `{layer:L3, status:stubbed_for_rc1}`. In rc.1, dispatch an LLM call comparing intents; cache result in `conflict_cache.jsonl`.
 6. **L4 (architectural)**: in beta.2, return `{layer:L4, status:stubbed_for_rc1}`. In rc.1, dispatch an LLM call comparing against `permanent_memory.md` decisions.
 7. Append finding to `.claude/plans/conflicts.jsonl` (per spec §21.4) if conflict found
@@ -88,9 +88,8 @@ Set `ARCHON_CONFLICT_LLM_DISABLED=true` to short-circuit L3+L4 dispatch even aft
 ## Latency targets (per spec §21.7)
 
 ```toon
-latency[6]{layer,p95,hard_cap}:
+latency[5]{layer,p95,hard_cap}:
   L1,<100ms,500ms
-  L2,<300ms,1s
   L3 cached,<50ms,100ms
   L3 cold,<3s,10s (rc.1)
   L4 cached,<50ms,100ms
@@ -110,7 +109,7 @@ If hard cap hit: log warning, **proceed assuming conflict** (fail-safe — bette
 ## Tie-Ins
 
 - **Spec:** §21 (full conflict detection)
-- **Scripts:** `scripts/conflicts/check-l1-files.sh`, `scripts/conflicts/check-l2-syntactic.sh`
+- **Script:** `scripts/conflicts/check-l1-files.sh`
 - **Agent:** `conflict-arbiter` — sole consumer of conflict findings (decides resolution)
 - **Hook:** `hooks/pre-dispatch-conflict-check.cjs` — primary auto-trigger (PreToolUse)
 - **Hook:** `hooks/post-execute-conflict-rescan.cjs` — re-runs detection on frozen tasks after blocker `done`
