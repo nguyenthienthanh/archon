@@ -137,6 +137,33 @@ function readFdBounded(fd, max = maxStdinBytes()) {
   return { text: Buffer.concat(chunks).toString('utf-8'), oversized: false };
 }
 
+/**
+ * Read a project file that hooks only peek at (package.json, .env…), or null.
+ * readFileSync blocks forever on a FIFO and never ends on /dev/zero, so: only
+ * a regular file (a symlink to one is fine), at most `max` bytes. Opened
+ * O_NONBLOCK so even a FIFO swapped in after the stat cannot block the open,
+ * and re-checked with fstat on the open fd.
+ *
+ * @returns {{text: string, stat: fs.Stats}|null}
+ */
+const MAX_PROJECT_FILE_BYTES = 1024 * 1024;
+function readRegularFile(file, max = MAX_PROJECT_FILE_BYTES) {
+  let fd;
+  try {
+    const pre = fs.statSync(file);
+    if (!pre.isFile() || pre.size > max) return null;
+    fd = fs.openSync(file, fs.constants.O_RDONLY | (fs.constants.O_NONBLOCK || 0));
+    const stat = fs.fstatSync(fd);
+    if (!stat.isFile() || stat.size > max) return null;
+    const { text, oversized } = readFdBounded(fd, max);
+    return oversized ? null : { text, stat };
+  } catch {
+    return null;
+  } finally {
+    if (fd !== undefined) try { fs.closeSync(fd); } catch { /* already closed */ }
+  }
+}
+
 /** NDJSON on stderr, only under HOOK_LOG_LEVEL=debug (hooks stay quiet otherwise). */
 function debugRecord(scope, msg, meta) {
   if (String(process.env.HOOK_LOG_LEVEL || '').toLowerCase() !== 'debug') return;
@@ -337,6 +364,8 @@ module.exports = {
   MAX_STDIN_BYTES,
   maxStdinBytes,
   readFdBounded,
+  readRegularFile,
+  MAX_PROJECT_FILE_BYTES,
   exitOversized,
   installHookWatchdog,
   DEFAULT_HOOK_DEADLINE_MS,

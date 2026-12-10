@@ -75,6 +75,62 @@ describe('detectPacks', () => {
     expect(sorted(packs.detectPacks(dir, {}, TABLE))).toEqual([]);
     expect(sorted(packs.detectPacks(path.join(dir, 'gone'), {}, TABLE))).toEqual([]);
   });
+
+  // Detection runs inside hooks: a read that blocks wedges every prompt. Run in
+  // a child with a timeout so a regression fails instead of hanging the worker.
+  const detectInChild = (envFile = false) => spawnSync(process.execPath, ['-e', `
+    ${envFile ? `require(${JSON.stringify(path.join(HOOKS, 'lib', 'env-resolver.cjs'))}).loadProjectEnv(${JSON.stringify(dir)});` : ''}
+    const p = require(${JSON.stringify(path.join(HOOKS, 'lib', 'packs.cjs'))});
+    process.stdout.write(JSON.stringify([...p.detectPacks(${JSON.stringify(dir)}, {}, ${JSON.stringify(TABLE)})]));
+  `], { encoding: 'utf8', timeout: 5000, env: { PATH: process.env.PATH } });
+
+  it('treats a FIFO package.json as absent instead of blocking', () => {
+    if (process.platform === 'win32') return;
+    expect(spawnSync('mkfifo', [path.join(dir, 'package.json')]).status).toBe(0);
+    const r = detectInChild();
+    expect(r.signal).toBeNull();
+    expect(r.status).toBe(0);
+    expect(JSON.parse(r.stdout)).toEqual([]);
+  });
+
+  it('treats a package.json symlinked to /dev/zero as absent', () => {
+    if (!fs.existsSync('/dev/zero')) return;
+    fs.symlinkSync('/dev/zero', path.join(dir, 'package.json'));
+    const r = detectInChild();
+    expect(r.signal).toBeNull();
+    expect(JSON.parse(r.stdout)).toEqual([]);
+  });
+
+  it('treats a FIFO .env as absent instead of blocking', () => {
+    if (process.platform === 'win32') return;
+    expect(spawnSync('mkfifo', [path.join(dir, '.env')]).status).toBe(0);
+    const r = detectInChild(true);
+    expect(r.signal).toBeNull();
+    expect(r.status).toBe(0);
+  });
+
+  it('ignores a package.json over 1 MB, but follows a symlink to a regular file', () => {
+    write('real.json', JSON.stringify({ dependencies: { react: '18' } }));
+    fs.symlinkSync(path.join(dir, 'real.json'), path.join(dir, 'package.json'));
+    expect(sorted(packs.detectPacks(dir, {}, TABLE))).toEqual(['browser', 'ui']);
+
+    fs.rmSync(path.join(dir, 'package.json'));
+    write('package.json', JSON.stringify({ dependencies: { react: '18' }, pad: 'x'.repeat(1024 * 1024) }));
+    expect(sorted(packs.detectPacks(dir, {}, TABLE))).toEqual([]);
+  });
+
+  it('parses an unchanged package.json once per process', () => {
+    pkg({ react: '18' });
+    expect(sorted(packs.detectPacks(dir, {}, TABLE))).toEqual(['browser', 'ui']);
+    const spy = jest.spyOn(fs, 'readSync');
+    try {
+      expect(sorted(packs.detectPacks(dir, {}, TABLE))).toEqual(['browser', 'ui']);
+      expect(spy).not.toHaveBeenCalled();
+    } finally { spy.mockRestore(); }
+    // A changed file is read again.
+    pkg({ expo: '50' });
+    expect(sorted(packs.detectPacks(dir, {}, TABLE))).toContain('phone'); // ui + browser follow via `packs`
+  });
 });
 
 describe('activePacks (ARCHON_PACKS)', () => {

@@ -35,6 +35,14 @@ All notable changes to Archon OS will be documented in this file.
 - Measured on a plain Node project (`hook-bench`, auto vs `ARCHON_PACKS=all`): process counts per
   event unchanged (both pack hooks were already chain members); wall time equal within noise.
   The saving is context, not latency: 6 skills and 1 agent not routed to and 4 MCP servers' tools hidden.
+- **Pack detection cannot hang a hook.** `package.json` (and the `.env` / `.envrc` / `.env.local`
+  files `env-resolver` parses) were read with `readFileSync`, which blocks forever on a FIFO and
+  never ends on a symlink to `/dev/zero`. New `safe-stdin.readRegularFile`: regular file only (a
+  symlink to one is fine), ≤ 1 MB, opened `O_NONBLOCK` and re-checked with `fstat`; anything else
+  counts as absent. Parsed deps are cached per process by file identity + size + mtime (20 000-dep
+  `package.json`: 4.0 ms first call, 0.03 ms after). Tests: `treats a FIFO package.json as absent…`,
+  `…symlinked to /dev/zero…`, `treats a FIFO .env as absent…`, `ignores a package.json over 1 MB…`,
+  `parses an unchanged package.json once per process`.
 
 ### Parallel plan batches in git worktrees (wave: parallel-plan)
 

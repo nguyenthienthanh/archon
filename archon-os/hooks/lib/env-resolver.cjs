@@ -14,6 +14,7 @@
 
 const fs = require('node:fs');
 const path = require('node:path');
+const { readRegularFile } = require('./safe-stdin.cjs');
 
 // Canonical aliases: [canonicalName, ...legacyAliases]
 const ALIAS_MAP = [
@@ -30,9 +31,11 @@ const ALIAS_MAP = [
  * @returns {Record<string, string>}
  */
 function parseEnvFile(filePath) {
-  if (!fs.existsSync(filePath)) return {};
+  // Regular files ≤ 1 MB only: a FIFO or /dev/zero here would wedge every hook.
+  const read = readRegularFile(filePath);
+  if (!read) return {};
   try {
-    const content = fs.readFileSync(filePath, 'utf-8');
+    const content = read.text;
     const env = {};
     for (const rawLine of content.split('\n')) {
       const line = rawLine.trim();

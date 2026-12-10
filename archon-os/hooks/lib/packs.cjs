@@ -26,6 +26,7 @@
 
 const fs = require('node:fs');
 const path = require('node:path');
+const { readRegularFile } = require('./safe-stdin.cjs');
 
 const TABLE_FILE = path.join(__dirname, '..', 'packs.json');
 const KINDS = ['hooks', 'skills', 'agents', 'commands', 'mcpServers'];
@@ -63,13 +64,32 @@ function fileMatches(pattern, entries) {
   return false;
 }
 
+// dispatch.cjs asks once per chain member; a big package.json costs ~50 ms to
+// parse. Keyed by the file's identity + size + mtime, so an edit is re-read.
+const depsCache = new Map();
+
+/** package.json deps; empty when absent, unreadable, not a regular file or > 1 MB. */
 function readDeps(root) {
+  const file = path.join(root, 'package.json');
+  let key;
   try {
-    const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
-    return new Set([...Object.keys(pkg.dependencies || {}), ...Object.keys(pkg.devDependencies || {})]);
+    const st = fs.statSync(file);
+    key = `${st.dev}:${st.ino}:${st.size}:${st.mtimeMs}`;
   } catch {
     return new Set();
   }
+  const hit = depsCache.get(file);
+  if (hit && hit.key === key) return hit.deps;
+  let deps = new Set();
+  const read = readRegularFile(file);
+  if (read) {
+    try {
+      const pkg = JSON.parse(read.text);
+      deps = new Set([...Object.keys((pkg && pkg.dependencies) || {}), ...Object.keys((pkg && pkg.devDependencies) || {})]);
+    } catch { /* broken JSON = no deps */ }
+  }
+  depsCache.set(file, { key, deps });
+  return deps;
 }
 
 /** Packs whose `detect` rules match the project at `root`. */
