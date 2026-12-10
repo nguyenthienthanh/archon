@@ -53,7 +53,13 @@ A chain member is a **spec**: `[>]name[+item,item,…]`
 `lib/safe-stdin.cjs` (or `lib/hook-runtime.cjs`). Each hook still fails alone
 (one throwing or exiting never stops the next) and keeps its own
 `ARCHON_*_DISABLED` switch. `ARCHON_DISPATCH_DISABLED=1` falls back to one
-process per script.
+process per script. A new hook also needs a row in `hook-profiles.json`
+(profiles + one-line reason); the profile and disable switches are documented in
+[Environment Variables](#-environment-variables-available-in-hooks).
+
+A hook that must stay its own `hooks.json` command is launched as
+`node ".../hooks/lib/run-hook.cjs" ".../hooks/<name>.cjs" [args]`, never
+`node .../<name>.cjs` directly, so the profile gate and the watchdog apply.
 
 **One stdout per chain.** Hooks in a chain share a stdout, and Claude Code
 needs it to be either plain text or ONE JSON object. The dispatcher collects
@@ -301,7 +307,8 @@ Hook: ⚠️ Blocked: Potentially destructive command detected
 ---
 
 ### 3. PreToolUse - Project Context Reminder
-**When:** Before Write or Edit tool execution
+**When:** Before Write or Edit tool execution — **only under `ARCHON_HOOK_PROFILE=strict`**
+(it repeats on every edit, so it is opt-in)
 
 **Actions:**
 - ✅ Check if project context exists (`.claude/project-contexts/*/project-config.yaml`)
@@ -546,8 +553,17 @@ Hook: ✅ Auto-test (vitest): Tests: 23 passed | Duration: 1.2s
 **Actions:**
 - ✅ Estimate cumulative token usage per session
 - ✅ Track tool calls and file sizes
-- ✅ Warn at 50%, 70%, 85% of 200K context limit
+- ✅ Warn at 50%, 70%, 85% of 200K context limit (`ARCHON_TOKEN_BUDGET`)
+- ✅ Warn when the same call (tool + normalized input; `description` and
+  whitespace ignored) repeats 5 times in a row — once per call per session
+- ✅ Warn when the session has modified more than 20 distinct files (Write /
+  Edit / MultiEdit / NotebookEdit) — once per session
 - ✅ Persist tracking across tool calls via cache file
+
+Warnings reach the model as `hookSpecificOutput.additionalContext`; with
+nothing to report the hook prints nothing. **No cost (USD) milestones:** no hook
+payload carries cost or real token usage, so the token milestones above (a
+per-tool estimate) stand in for them.
 
 **Thresholds:**
 | Usage | Level | Action |
@@ -558,8 +574,8 @@ Hook: ✅ Auto-test (vitest): Tests: 23 passed | Duration: 1.2s
 
 **Example:**
 ```
-Hook: 🟠 Token usage: ~145K / 200K (72%) [HIGH]
-      Consider /compact with focus instructions
+🟠 Approx token usage: ~145K / 200K (~72%, heuristic) [HIGH] Consider /compact with focus instructions
+⚠️ Loop check: the same Bash call 5 times in a row with identical input. …
 ```
 
 **Cache:** `.claude/cache/token-tracker-<session>.jsonl` (append-only, one per session; pruned after 24h)
@@ -963,6 +979,28 @@ Executes bash command, uses exit code:
 ---
 
 ## 📚 Environment Variables Available in Hooks
+
+### Which hooks run, and how long they may live
+
+The one place these switches are documented. They apply to every hook,
+whether it runs inside a `dispatch.cjs` chain or is launched on its own through
+`lib/run-hook.cjs` (both ask `lib/hook-flags.cjs`).
+
+| Variable | Default | Effect |
+|---|---|---|
+| `ARCHON_HOOK_PROFILE` | `standard` | `minimal` · `standard` · `strict`. Which profiles each hook runs under, and why, is the table in [`hook-profiles.json`](hook-profiles.json). `minimal` keeps the gates that block or warn on unsafe actions (scout-block, pre-flight-validate, research-write-guard, security-critical-warn, security-scan, mcp-call-gate, task-completed) and compaction state (compact-handoff, post-compact). `standard` is everything that ran by default before profiles existed, minus the per-edit `/project init` nag. `strict` adds that nag (`project-context-reminder`). Unknown values mean `standard`. |
+| `ARCHON_DISABLED_HOOKS` | — | Comma-separated hook ids to switch off whatever the profile (`prompt-logger,auto-test-runner`). An id is the script name without `.cjs`; dispatch built-ins drop the `:` (`learning`). |
+| `ARCHON_HOOK_INPUT_MAX_BYTES` | `1048576` | Stdin cap. A larger payload (a Write of a big file) makes the hook — or the whole chain — exit 0 without output; with `HOOK_LOG_LEVEL=debug` one `stdin_oversized` record goes to stderr. Note: gates are skipped for that call too. |
+| `ARCHON_HOOK_DEADLINE_MS` | `600000` | Hard deadline after which a hook process exits 0. Independently, a hook process exits within ~2 s once the process that started it (Claude Code) is gone. |
+| `ARCHON_DISPATCH_TIMEOUT_MS` | `5000` | How long a chain may keep draining async work after its hooks ran. |
+| `ARCHON_DISPATCH_DISABLED` | — | `1` = one process per chain member (fallback; profiles still apply). |
+| `HOOK_LOG_LEVEL` | `info` | `debug` shows the quiet exits above (oversized stdin, watchdog). |
+
+Each hook also keeps its own `ARCHON_<NAME>_DISABLED`-style switch, listed in
+its section above. `scripts/ci/validate-hook-profiles.cjs` fails when a hook in
+`hooks.json` has no row in `hook-profiles.json`, or a row names no hook.
+
+### Provided by Claude Code
 
 Claude Code provides these environment variables to hooks:
 

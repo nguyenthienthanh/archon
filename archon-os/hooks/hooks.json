@@ -9,11 +9,11 @@
           },
           {
             "type": "command",
-            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/compact-handoff.cjs\" --resume 2>&1"
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/lib/run-hook.cjs\" \"${CLAUDE_PLUGIN_ROOT}/hooks/compact-handoff.cjs\" --resume 2>&1"
           },
           {
             "type": "command",
-            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/code-map-digest.cjs\" --session-start"
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/lib/run-hook.cjs\" \"${CLAUDE_PLUGIN_ROOT}/hooks/code-map-digest.cjs\" --session-start"
           },
           {
             "type": "command",
@@ -39,7 +39,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/mcp-call-gate.cjs\""
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/lib/run-hook.cjs\" \"${CLAUDE_PLUGIN_ROOT}/hooks/mcp-call-gate.cjs\""
           }
         ]
       },
@@ -49,7 +49,7 @@
           {
             "type": "command",
             "async": true,
-            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/task-track-model.cjs\" 2>&1"
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/lib/run-hook.cjs\" \"${CLAUDE_PLUGIN_ROOT}/hooks/task-track-model.cjs\" 2>&1"
           }
         ]
       },
@@ -59,7 +59,7 @@
           {
             "type": "command",
             "async": true,
-            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/phase-checkpoint.cjs\" 2>&1"
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/lib/run-hook.cjs\" \"${CLAUDE_PLUGIN_ROOT}/hooks/phase-checkpoint.cjs\" 2>&1"
           }
         ]
       }
@@ -81,7 +81,7 @@
           {
             "type": "command",
             "async": true,
-            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/json-toon-projector.cjs\" 2>&1"
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/lib/run-hook.cjs\" \"${CLAUDE_PLUGIN_ROOT}/hooks/json-toon-projector.cjs\" 2>&1"
           }
         ]
       },
@@ -90,7 +90,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"${CLAUDE_PLUGIN_ROOT}/scripts/verify-claim.cjs\" --hook"
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/lib/run-hook.cjs\" \"${CLAUDE_PLUGIN_ROOT}/scripts/verify-claim.cjs\" --hook"
           }
         ]
       }
@@ -117,7 +117,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/subagent-init.cjs\""
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/lib/run-hook.cjs\" \"${CLAUDE_PLUGIN_ROOT}/hooks/subagent-init.cjs\""
           }
         ]
       }
@@ -128,7 +128,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/teammate-idle.cjs\""
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/lib/run-hook.cjs\" \"${CLAUDE_PLUGIN_ROOT}/hooks/teammate-idle.cjs\""
           }
         ]
       }
@@ -139,7 +139,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/task-completed.cjs\""
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/lib/run-hook.cjs\" \"${CLAUDE_PLUGIN_ROOT}/hooks/task-completed.cjs\""
           }
         ]
       }
@@ -154,12 +154,12 @@
           {
             "type": "command",
             "async": true,
-            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/session-metrics.cjs\" 2>&1"
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/lib/run-hook.cjs\" \"${CLAUDE_PLUGIN_ROOT}/hooks/session-metrics.cjs\" 2>&1"
           },
           {
             "type": "command",
             "async": true,
-            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/context-auto-refresh.cjs\" 2>&1"
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/lib/run-hook.cjs\" \"${CLAUDE_PLUGIN_ROOT}/hooks/context-auto-refresh.cjs\" 2>&1"
           }
         ]
       }
@@ -169,7 +169,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/compact-handoff.cjs\" --pre-compact 2>&1"
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/lib/run-hook.cjs\" \"${CLAUDE_PLUGIN_ROOT}/hooks/compact-handoff.cjs\" --pre-compact 2>&1"
           }
         ]
       }
@@ -179,7 +179,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/post-compact.cjs\"",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/lib/run-hook.cjs\" \"${CLAUDE_PLUGIN_ROOT}/hooks/post-compact.cjs\"",
             "timeout": 10
           }
         ]

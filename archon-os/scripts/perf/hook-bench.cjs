@@ -122,6 +122,8 @@ function timeTogether(cmds, stdin, fx) {
     LANG: process.env.LANG || 'en_US.UTF-8',
     CLAUDE_PLUGIN_ROOT: PLUGIN_ROOT,
     CLAUDE_PROJECT_DIR: fx.project,
+    // Time a profile: ARCHON_HOOK_PROFILE=minimal node hook-bench.cjs
+    ...(process.env.ARCHON_HOOK_PROFILE ? { ARCHON_HOOK_PROFILE: process.env.ARCHON_HOOK_PROFILE } : {}),
   };
   const start = process.hrtime.bigint();
   return Promise.all(cmds.map((c) => new Promise((resolve) => {

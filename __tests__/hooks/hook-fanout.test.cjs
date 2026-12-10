@@ -84,7 +84,9 @@ describe('hook fan-out', () => {
     for (const [event, groups] of Object.entries(hooksJson.hooks)) {
       for (const group of groups) {
         for (const h of group.hooks) {
-          if (!/^node "\$\{CLAUDE_PLUGIN_ROOT\}\/(hooks|scripts)\/[A-Za-z0-9_-]+\.cjs"/.test(h.command)) shell.push({ event, command: h.command });
+          // Through one of the two runners, which apply the hook profile gate
+          // (scripts/ci/validate-hook-profiles.cjs checks the ids behind them).
+          if (!/^node "\$\{CLAUDE_PLUGIN_ROOT\}\/hooks\/(dispatch|lib\/run-hook)\.cjs"/.test(h.command)) shell.push({ event, command: h.command });
         }
       }
     }

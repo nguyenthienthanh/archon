@@ -192,11 +192,10 @@ function readRawStdin() {
     canRead = false;
   }
   if (!canRead) return '';
-  try {
-    return fs.readFileSync(0, 'utf-8');
-  } catch {
-    return '';
-  }
+  // Same 1 MB cap as readStdinSafely: an oversized payload ends the hook quietly.
+  const { text, oversized } = safeStdin.readFdBounded(0);
+  if (oversized) safeStdin.exitOversized();
+  return text;
 }
 
 // ---------------------------------------------------------------------------
