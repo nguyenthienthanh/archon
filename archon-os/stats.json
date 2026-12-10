@@ -5,9 +5,9 @@
     "skills": { "total": 45 },
     "rules": { "total": 69, "core": 20, "agent": 20, "workflow": 29 },
     "commands": 26,
-    "hooks": 52,
+    "hooks": 49,
     "mcpServers": { "total": 6, "enabled": 6 },
-    "scripts": 111,
+    "scripts": 112,
     "registeredAgentFiles": 16,
     "registeredCommandFiles": 26
   },
@@ -26,8 +26,8 @@
     }
   },
   "codebase": {
-    "cjsLines": 33621,
-    "mdLines": 24211,
+    "cjsLines": 32947,
+    "mdLines": 24129,
     "shLines": 12792,
     "totalFiles": 485
   }

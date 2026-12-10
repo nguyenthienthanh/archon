@@ -207,6 +207,22 @@ function emitHostExtensions() {
 }
 
 /**
+ * Load the most relevant learned instincts (lib/instincts.cjs: ≤6, ≤8,000
+ * chars, ranked by confidence + project/stack/branch relevance; no model call).
+ * Off with ARCHON_LEARNING_DISABLED=true. Never breaks session start.
+ */
+function emitInstincts() {
+  try {
+    if (!require('./lib/learning.cjs').isLearningEnabled()) return;
+    const msg = require('./lib/instincts.cjs').sessionContext(findProjectRoot(), {
+      framework: process.env.ARCHON_FRAMEWORK || detectFramework() || '',
+      branch: getGitBranch() || '',
+    });
+    if (msg) console.log(msg);
+  } catch { /* non-blocking */ }
+}
+
+/**
  * Build context summary for output (compact, single line)
  */
 function buildContextOutput(config, detections, resolved, memoryResult) {
@@ -293,6 +309,7 @@ async function main() {
       emitContextStalenessBanner();
       emitContextBudgetWarning();
       emitHostExtensions();
+      emitInstincts();
       process.exit(0);
     }
 
@@ -461,6 +478,7 @@ async function main() {
     emitContextStalenessBanner();
     emitContextBudgetWarning();
     emitHostExtensions();
+    emitInstincts();
 
     // Check if statusLine is configured — one-time hint
     const statusHintFile = path.join(findProjectRoot(), '.claude', 'cache', 'statusline-hint-shown');

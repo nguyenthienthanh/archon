@@ -26,7 +26,7 @@ const path = require('path');
  * on that event, which is exactly the drift this gate exists to catch.
  *
  *   node .../dispatch.cjs scout-block '>pre-execute-load-plan-context'
- *   node .../dispatch.cjs '>tool-call-tracer+CLAUDE_HOOK_PHASE=pre' auto-learn
+ *   node .../dispatch.cjs '>tool-call-tracer+CLAUDE_HOOK_PHASE=pre' scope-drift
  *
  * Spec grammar (see hooks/dispatch.cjs): an optional leading `>` merges that
  * script's stderr into stdout, and `+KEY=VAL,KEY2=VAL2` sets per-script env.
