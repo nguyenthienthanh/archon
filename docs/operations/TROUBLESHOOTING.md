@@ -36,7 +36,8 @@ Tests don't actually test new code. Workflow auto-stops by design.
 ### Phase 4 refactor broke tests
 
 1. Option A: Fix the refactor to maintain behavior
-2. Option B: `rollback 4` — Revert to pre-refactor checkpoint
+2. Option B: `/run rollback 4` — restore the pre-phase-4 snapshot (exists only
+   if `ARCHON_CHECKPOINT=true` was set; see "Rollback not working" below)
 3. `/run resume` — Continue
 
 ### Coverage below 80% in Phase 5
@@ -84,10 +85,22 @@ git worktree prune             # Clean refs
 
 ### Rollback not working
 
+Checkpoints are **opt-in**: `hooks/phase-checkpoint.cjs` only snapshots when
+`ARCHON_CHECKPOINT=true`, before the first edit of phases 2, 3 and 4. A
+snapshot is a ref under `refs/archon/checkpoints/pre-phase-<N>-<timestamp>` —
+not a commit on your branch, so `git log` will not show it.
+
+```bash
+git for-each-ref refs/archon/checkpoints        # list
+git diff <ref>                                  # what changed since
+git restore --source=<ref> --worktree -- .      # restore the working tree
+git update-ref -d <ref>                         # discard one
+```
+
 No checkpoint found? Possible causes:
-1. `phase-checkpoint.cjs` wasn't active during that workflow
-2. No changes were made before that phase
-3. Manual fallback: `git log --oneline -20` then `git reset --hard <hash>`
+1. `ARCHON_CHECKPOINT` was not `true` during that workflow (the default)
+2. No file was edited in that phase, so the snapshot never fired
+3. Fallback without a checkpoint: your own commits (`git log --oneline -20`)
 
 ---
 
@@ -293,7 +306,9 @@ ARCHON_PROMPT_LOGGING=false      # Skip prompt metadata logging
 ARCHON_LEARNING_ENABLED=false    # Skip all learning hooks
 ```
 
-Or disable at the source by editing `archon-os/hooks/hooks.json` (comment out the matcher).
+Or switch any hook off by id, or run only the gates, without editing `hooks.json`:
+`ARCHON_DISABLED_HOOKS=auto-test-runner,lint-autofix` · `ARCHON_HOOK_PROFILE=minimal`
+(see [Environment Variables in hooks/README.md](../../archon-os/hooks/README.md#-environment-variables-available-in-hooks)).
 
 Full hook list: [hooks/README.md](../../archon-os/hooks/README.md).
 </details>

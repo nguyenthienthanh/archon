@@ -36,16 +36,19 @@ Show metrics dashboard: token usage, workflow completion rates, agent usage, pha
 
 ## /archon learn
 
-Learning system management. Requires Supabase (`SUPABASE_URL`, `SUPABASE_SECRET_KEY`, `ARCHON_LEARNING_ENABLED=true`).
+Learning system management. `instincts` is local and needs no setup; the other subcommands require Supabase (`SUPABASE_URL`, `SUPABASE_SECRET_KEY`, `ARCHON_LEARNING_ENABLED=true`).
 
 ```toon
-subs[5]{sub,purpose}:
+subs[6]{sub,purpose}:
+  "/archon learn instincts [list|show|set|forget|preview|migrate|path]","See and edit the lessons learned from your corrections"
   "/archon learn status","Show learning system status + statistics"
   "/archon learn feedback","Submit manual feedback (success/correction/issue/suggestion)"
   "/archon learn analyze","Analyze patterns from Supabase (agents/workflows/feedback)"
   "/archon learn apply","Review and apply pending improvements"
   "/archon learn setup","First-time Supabase schema creation"
 ```
+
+**`/archon learn instincts`** — run `node "${CLAUDE_PLUGIN_ROOT}/scripts/learn/instincts.cjs" <sub> [args]` and show the output. No sub = `list`. To change a lesson, use `set <id> lesson <text>` (or edit the JSON file `show` prints); `set <id> confidence <n>` raises or lowers it (clamped to the allowed range); `forget <id>` deletes it; `preview` shows what the next session start loads. How instincts are learned: `docs/operations/LEARNING_SYSTEM.md`.
 
 ---
 

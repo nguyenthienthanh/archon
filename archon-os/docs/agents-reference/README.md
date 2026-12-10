@@ -1,9 +1,9 @@
 # Archon OS Agents
 
-**15 specialized agents**, auto-selected by `agent-detector` skill.
+**16 specialized agents**, auto-selected by `agent-detector` skill.
 
 ```toon
-agents[15]{name,file,expertise}:
+agents[16]{name,file,expertise}:
   architect,architect.md,System design + database + backend architecture
   frontend,frontend.md,Frontend frameworks + design systems + accessibility
   mobile,mobile.md,React Native + Flutter + mobile platforms
@@ -19,6 +19,7 @@ agents[15]{name,file,expertise}:
   replanner,replanner.md,F2-F4 mutation proposals (re-decompose / discard / promote)
   epic-summarizer,epic-summarizer.md,T2 done → permanent_memory.md distillation
   conflict-arbiter,conflict-arbiter.md,Adjudicates L1-L4 conflicts (auto/manual decisions per spec §21.5)
+  build-error-resolver,build-error-resolver.md,Failing build / type check → green with the smallest diff; never touches architecture
 ```
 
 **Routing:** `skills/agent-detector/SKILL.md` (haiku, auto-invoke every message) handles agent + complexity + model selection. The former `router` agent was removed in favor of this skill.
@@ -45,7 +46,7 @@ Rules: read-only agents (security, strategist) omit Edit/Write/Bash. **Every age
 categories[7]{category,agents}:
   Development,"architect, frontend, mobile"
   Strategy,strategist
-  Quality,"tester, security"
+  Quality,"tester, security, build-error-resolver"
   Infrastructure,devops
   Management,lead
   System,scanner

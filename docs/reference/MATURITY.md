@@ -46,7 +46,7 @@ Use this checklist:
 
 - ✅ Multi-week features, complex refactors, scope creep risk → high value
 - ✅ AI hallucination concerns (reasoning trace + grounding rejects ungrounded claims) → high value
-- ✅ Parallel-team work with conflict risk → L1+L2 detector catches file/function overlap
+- ✅ Parallel-team work with conflict risk → L1 detector catches file overlap (function-level L2 is not implemented)
 - ✅ MCP-heavy workflows (Figma + Firebase + Slack + DBs) → per-agent allowlists + audit log
 - ⚠️ Single-file edits / quick prototypes → workflow overhead may not pay off; use `/run task: …` to bypass
 - ⚠️ Haiku-only budget — some features (planning, conflict, design phases) prefer Sonnet/Opus

@@ -1,3 +1,8 @@
+---
+paths:
+  - "**/*.{js,cjs,mjs,ts,cts,mts}"
+  - "package.json"
+---
 > Framework reference: Node.js. Loaded on demand by the framework-expert bundle.
 
 # Node.js Expert — Gotchas & Decisions

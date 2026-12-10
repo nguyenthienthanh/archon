@@ -156,37 +156,15 @@ Coverage: 87% ✅ (Unchanged or improved)
 
 ---
 
-## Approval Gate
+## End-of-phase report
 
-```
-═══════════════════════════════════════════════════════════
-♻️  PHASE 4 COMPLETE: Refactor + Review
-═══════════════════════════════════════════════════════════
-
-📊 Summary:
-Code refactored, tests still green, quality improved ✅
-
-📦 Deliverables:
-   📄 Refactored code
-   📄 Refactoring report
-   📄 Complexity metrics
-
-✅ Success Criteria:
-   ✅ All tests still pass
-   ✅ Coverage maintained (87%)
-   ✅ Code quality improved
-   ✅ No new bugs introduced
-
-⏭️  Next Phase: Phase 5 - Finalize
-
-───────────────────────────────────────────────────────────
-⚠️  ACTION REQUIRED
-
-Type "approve" → Proceed to Phase 5
-
-Your response:
-═══════════════════════════════════════════════════════════
-```
+Phase 4 is an **auto** phase (`rules/core/approval-gates.md`): no "approve" prompt.
+It ends with the fixed six-step verification report — build, types, lint, tests,
+secret scan, diff review, then one "Goal met: YES | NO" line. The format lives in
+one place: `templates/code-review.md` § Verification report (scaffolded into the
+run as `CODE_REVIEW.md`). Print that block as the phase's closing output.
+Auto-stop instead of continuing to Phase 5 when build or tests are `FAIL` or the
+goal line is `NO`.
 
 ---
 

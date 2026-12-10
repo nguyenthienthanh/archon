@@ -129,7 +129,7 @@ cache_contents[8]{item,description,example}:
 
 **Why `project-contexts/` instead of `cache/`?**
 - `project-contexts/` = Persistent project configuration (detection, conventions, rules)
-- `cache/` = Temporary session data (memory, auto-learn, learned patterns)
+- `cache/` = Temporary session data (memory, session-start cache). Learned lessons are not cache: they live in `instincts/`
 
 ---
 
@@ -168,22 +168,22 @@ key_files[17]{file,detects}:
 
 ## Using the Cache
 
-### For Agent Detection
+### Who writes it, who reads it
+
+The scanner agent writes `project-detection.json`. `hooks/lib/project-cache.cjs`
+does not detect anything; it only locates the file and judges whether it is
+still current:
 
 ```javascript
-// In agent-detector skill
-const { detectProject, getCachedDetection } = require('./hooks/lib/project-cache.cjs');
+const cache = require('./hooks/lib/project-cache.cjs');
 
-// Fast path - try cache first
-let detection = getCachedDetection();
-
-// If cache miss, do full detection (auto-caches)
-if (!detection) {
-  detection = detectProject();
-}
-
-// Use detection.agents.primary, detection.framework, etc.
+const file = cache.getDetectionPath();          // .claude/project-contexts/<name>/project-detection.json
+const s = cache.getCacheStaleness(JSON.parse(fs.readFileSync(file, 'utf8')), '.');
+// s.stale, s.reason ('git HEAD sha changed (…)', 'watched files/dirs changed since last scan', …)
 ```
+
+Callers: `hooks/session-start.cjs` (stale-cache banner) and
+`scripts/context-snapshot.cjs` (snapshot freshness).
 
 ### Manual Commands
 
@@ -307,26 +307,6 @@ if (!detection) {
 ```bash
 # Delete cache to force fresh scan
 rm .claude/cache/project-detection.json
-```
-
----
-
-## Workspace Task Matching
-
-When in a workspace, the system can match tasks to specific projects:
-
-```javascript
-const { getProjectForTask } = require('./hooks/lib/project-cache.cjs');
-
-// User task: "Fix the login bug in backend-api"
-const result = getProjectForTask("Fix the login bug in backend-api");
-
-// result:
-// {
-//   workspace: { isWorkspace: true, projects: [...] },
-//   targetProject: { framework: "laravel", agents: {...} },
-//   matchedBy: "task_mention"
-// }
 ```
 
 ---

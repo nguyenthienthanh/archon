@@ -42,7 +42,7 @@ user-invocable: false
 {"ts":"2026-05-07T...","agent":"frontend","mcp":"figma","method":"download_image","input":{"url":"..."},"success":true,"rate_limit":"80%_warn"}
 ```
 
-Sanitized input fields per `sanitizeForAudit` in `hooks/mcp-call-gate.cjs`:
+Sanitized input fields per `sanitizeForAudit` in `hooks/lib/redact.cjs` (called by `hooks/mcp-call-gate.cjs`):
 - Authorization headers stripped
 - Tokens/secrets replaced with `[REDACTED]`
 - Content-Length > 1KB → truncated with `... [N more bytes]`
@@ -56,7 +56,7 @@ mcp_audit_summary{window,total_calls,blocked,rate_limit_hits,top_agent,top_mcp}:
 blocked[3]{ts,agent,mcp,reason}:
   2026-05-07T10:30,backend,postgres,destructive_op_blocked
   2026-05-07T11:45,frontend,figma,allowlist_violation
-  2026-05-07T12:10,architect,redis,destructive_op_blocked
+  2026-05-07T12:10,architect,supabase,destructive_op_blocked
 ```
 
 ## Retention (per spec §23.2)
@@ -68,8 +68,8 @@ blocked[3]{ts,agent,mcp,reason}:
 - **Spec:** §9.10, §23 (MCP security)
 - **Hook:** `hooks/mcp-call-gate.cjs` — sole writer of `<security-dir>/mcp-audit.jsonl`
 - **Resolver:** `hooks/lib/security-dir.cjs` (shell mirror: `scripts/plans/_lib.sh#security_dir`) — where that log lives
-- **Code:** `sanitizeForAudit` in `hooks/mcp-call-gate.cjs` — sanitization run in-process by the gate before logging
+- **Code:** `sanitizeForAudit` in `hooks/lib/redact.cjs` — sanitization run in-process by the gate before logging
 - **Rule:** `rules/agent/mcp-security-policy.md` — authoritative policy
-- **Rule:** `rules/agent/db-access-policy.md` — DB-specific subset (architect/tdd-engineer only, read-only default, destructive ops blocked)
+- **Rule:** `rules/agent/db-access-policy.md` — DB-specific subset (destructive SQL refused as `destructive_op_blocked`; writes not gated)
 - **Command:** `/archon-os:mcp audit` — primary user-facing entry to this skill
 - **Skill:** Reuses `scripts/json-to-toon.cjs` to project the JSONL into context-friendly TOON

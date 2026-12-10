@@ -1,3 +1,8 @@
+---
+paths:
+  - "**/*.vue"
+  - "**/*.{ts,js}"
+---
 > Framework reference: Vue. Loaded on demand by the framework-expert bundle.
 
 # Vue Expert — Gotchas & Decisions

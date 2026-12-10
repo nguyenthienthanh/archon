@@ -46,19 +46,18 @@ describe('pre-dispatch-conflict-check — buildConflictRecord', () => {
     ]);
   });
 
-  it('maps L1 to file_overlap and L2 to function_overlap', () => {
-    expect(buildConflictRecord({ ...base, detectedLayer: 'L1', conflictPayload: {} }).type)
-      .toBe('file_overlap');
-    expect(buildConflictRecord({ ...base, detectedLayer: 'L2', conflictPayload: {} }).type)
-      .toBe('function_overlap');
+  it('records an L1 file_overlap', () => {
+    const rec = buildConflictRecord({ ...base, detectedLayer: 'L1', conflictPayload: {} });
+    expect(rec.layer).toBe('L1');
+    expect(rec.type).toBe('file_overlap');
   });
 
-  it('carries files/functions through, defaulting absent ones to null', () => {
+  it('carries files through, defaulting absent ones to null', () => {
     const rec = buildConflictRecord({
-      ...base, detectedLayer: 'L2',
-      conflictPayload: { files: ['a.ts'], functions: ['foo'] },
+      ...base, detectedLayer: 'L1',
+      conflictPayload: { files: ['a.ts'] },
     });
-    expect(rec.overlap).toEqual({ files: ['a.ts'], functions: ['foo'], schema_elements: null });
+    expect(rec.overlap).toEqual({ files: ['a.ts'], functions: null, schema_elements: null });
   });
 
   it('defaults missing overlap + confidence sensibly', () => {
@@ -86,5 +85,26 @@ describe('pre-dispatch-conflict-check — findSiblings', () => {
     let out;
     expect(() => { out = findSiblings('TASK-X', 'STORY-DOES-NOT-EXIST'); }).not.toThrow();
     expect(Array.isArray(out)).toBe(true);
+  });
+});
+
+// L2 (check-l2-syntactic.sh) never ran — L1 always reports confidence 1.0 and
+// the hook only drilled into L2 below 0.95 — and when forced it compared a
+// file's symbols with themselves. It was deleted; only L1 exists.
+describe('pre-dispatch-conflict-check — L1 only', () => {
+  const fs = require('fs');
+  const path = require('path');
+  const PLUGIN = path.join(__dirname, '..', '..', 'archon-os');
+
+  it('has no L2 script and the hook does not look for one', () => {
+    expect(fs.existsSync(path.join(PLUGIN, 'scripts', 'conflicts', 'check-l2-syntactic.sh'))).toBe(false);
+    const src = fs.readFileSync(path.join(PLUGIN, 'hooks', 'pre-dispatch-conflict-check.cjs'), 'utf8');
+    expect(src).not.toMatch(/check-l2|L2_SCRIPT|'L2'/);
+  });
+
+  it('the conflict-detector skill says only L1 exists', () => {
+    const skill = fs.readFileSync(path.join(PLUGIN, 'skills', 'conflict-detector', 'SKILL.md'), 'utf8');
+    expect(skill).not.toMatch(/check-l2/);
+    expect(skill).toMatch(/only L1/i);
   });
 });

@@ -7,7 +7,7 @@ argument-hint: "<task> | status | resume <id> | progress | rollback [phase]"
 
 ## 1. Classify first — from the request text alone
 
-Do this before reading or writing any file. Pick the **first** row that fits.
+Do this before reading or writing any file. Pick the row that fits (tie-break below the table).
 
 | Size | Signals in the request | What runs | Plugin files to read | State written |
 |---|---|---|---|---|
@@ -16,6 +16,8 @@ Do this before reading or writing any file. Pick the **first** row that fits.
 | **standard** | 2–5 files, clear scope: bugfix, bounded feature, refactor, tests, review, audit, deploy config | One agent, inline, by intent | `run-orchestrator` skill → `flows/standard.md` | `run-state.json` |
 | **deep** | 6+ files, architecture / schema / security-critical, or vague scope | 5-phase TDD, approval gates at Phase 1 and 3 | `run-orchestrator` skill → `flows/deep.md` | run state + phase deliverables |
 | **project** | several features, multi-week, "ship vN", rewrite / migration | Hand off to `/archon-os:plan` | `run-orchestrator` skill, Step 0 | `pending-plan-bootstrap.json` |
+
+**When signals disagree, the highest row any signal reaches wins** — file count, a new dependency or contract, and open design choices are scored separately. A change touching auth, user input, queries, file paths, crypto, secrets or a public API / contract is **at least standard**, whatever its file count. Commits still need the user's confirmation at every size (`rules/workflow/git-workflow.md`).
 
 **question and quick stop here.** Do the work now: no skill load, no rule file, no `run-state.json`, no deliverables, no agent dispatch. Nothing below this line applies to them. (For a written research plan as an artifact, suggest `/archon-os:research`.)
 

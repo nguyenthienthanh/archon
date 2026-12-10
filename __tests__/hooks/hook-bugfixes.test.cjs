@@ -1,7 +1,7 @@
 /**
  * FEAT-007 / STORY-0029 — contained hook bug-cleanup batch (audit findings).
- *   1. session-state.cjs clearSession() used fs without requiring it →
- *      ReferenceError swallowed → returned false having cleared nothing.
+ *   1. (session-state.cjs clearSession() fs import — the library had no caller
+ *      outside its own test and was deleted in the dead-code wave.)
  *   2. task-track-model.cjs resolveAgentFile never searched
  *      CLAUDE_PLUGIN_ROOT/agents → model stack dead for every installed user.
  *   3. post-compact.cjs looked for state at .claude/… but compact-handoff.cjs
@@ -13,24 +13,8 @@ const os = require('os');
 const path = require('path');
 const { spawnSync } = require('child_process');
 
-const sessionState = require('../../archon-os/hooks/lib/session-state.cjs');
 const taskTrack = require('../../archon-os/hooks/task-track-model.cjs');
 const POST_COMPACT = path.join(process.cwd(), 'archon-os', 'hooks', 'post-compact.cjs');
-
-describe('session-state.clearSession (fs import fix)', () => {
-  it('returns true when no session file exists (fs.existsSync works, not ReferenceError)', () => {
-    const f = sessionState.getSessionFile();
-    if (fs.existsSync(f)) fs.unlinkSync(f);
-    expect(sessionState.clearSession()).toBe(true);
-  });
-
-  it('actually removes an existing session file', () => {
-    const f = sessionState.getSessionFile();
-    fs.writeFileSync(f, '{"x":1}');
-    expect(sessionState.clearSession()).toBe(true);
-    expect(fs.existsSync(f)).toBe(false);
-  });
-});
 
 describe('task-track-model.resolveAgentFile (CLAUDE_PLUGIN_ROOT fix)', () => {
   it('finds the agent under CLAUDE_PLUGIN_ROOT/agents (installed-plugin layout)', () => {

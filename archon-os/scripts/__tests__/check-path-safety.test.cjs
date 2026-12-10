@@ -54,6 +54,16 @@ describe('check-path-safety — P0-3', () => {
     expect(r.status).not.toBe(0);
   });
 
+  it('allows a ../../ path that resolves back inside the repo (monorepo hop; found by gate-bench)', () => {
+    fs.mkdirSync(path.join(repo, 'packages', 'app'), { recursive: true });
+    expect(run(path.join(repo, 'packages', 'app', '..', '..', 'README.md')).status).toBe(0);
+    expect(run('packages/app/../../src/a.txt').status).toBe(0);
+  });
+
+  it('still fails a ../../ path that resolves outside repo + sandboxes', () => {
+    expect(run('src/../../../outside.txt').status).toBe(2);
+  });
+
   it('allows a legitimate in-repo path (no fail-open regression)', () => {
     const r = run(path.join(repo, 'src', 'a.txt'));
     expect(r.status).toBe(0);

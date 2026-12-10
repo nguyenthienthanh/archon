@@ -30,6 +30,16 @@ deep-merge, validation, deep-equal, arg parsing, escaping, diffing), you MUST:**
    PR/summary why the existing option did not fit (one line: "`path.relative` returns `..` paths
    for siblings; we need a boolean").
 
+What the search finds decides the move (search-first matrix, from ECC `search-first`):
+
+```toon
+reuse_decision[4]{search_found,move}:
+  "Exact match on a rung 1-4 (maintained, license OK)","REUSE — call it as is. No wrapper."
+  "Partial match: right foundation, wrong signature or one missing case","EXTEND — one thin adapter in one place, or a small change to the existing repo helper. No fork, no copy."
+  "Several weak matches that each cover a piece","COMPOSE — combine 2-3 existing pieces before writing anything; a new dep here still needs rung 5's approval"
+  "Nothing fits (say what was searched)","WRITE NEW — the smallest version for today's callers, plus the one-line why from step 3"
+```
+
 ```toon
 reuse_violations[6]{written_by_hand,use_instead}:
   "manual string split on '/' for paths","path.join / path.resolve / path.relative"

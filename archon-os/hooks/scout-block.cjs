@@ -194,6 +194,36 @@ function isAllowedBuildCommand(command) {
   return ALLOWED_COMMANDS.some(allowed => command.includes(allowed));
 }
 
+/**
+ * Why this tool call is blocked, or null. Pure apart from the patterns passed in.
+ */
+function blockReason(toolName, toolInput, scanPatterns, writePatterns) {
+  const isWrite = /^(Write|Edit|MultiEdit|NotebookEdit)$/.test(toolName);
+
+  // Check file_path parameter (Read, Write, Edit tools)
+  const filePath = toolInput.file_path || toolInput.path || '';
+  const pathPatterns = isWrite ? writePatterns : scanPatterns;
+  if (filePath && isBlocked(filePath, pathPatterns)) {
+    return `${filePath} (contains blocked directory)`;
+  }
+
+  // Check command parameter (Bash tool)
+  const command = toolInput.command || '';
+  if (command && !isAllowedBuildCommand(command)) {
+    const matched = findBlockedInCommand(command, scanPatterns);
+    if (matched) return `command accesses ${matched}`;
+  }
+
+  // A Glob `pattern` is a path. A Grep `pattern` is a regex over file CONTENTS
+  // (`Grep build` scans nothing — it was a false positive); Grep's path-like
+  // parameters are `path` (checked above) and its `glob` filter.
+  const pattern = toolName === 'Grep' ? (toolInput.glob || '') : (toolInput.pattern || '');
+  if (pattern && isBlocked(pattern, scanPatterns)) {
+    return `pattern ${pattern} (contains blocked directory)`;
+  }
+  return null;
+}
+
 function main() {
   if (process.env.ARCHON_SCOUT_BLOCK === 'false') process.exit(0);
 
@@ -226,30 +256,10 @@ function main() {
     const writePatterns = DEFAULT_BLOCKED;
 
     const toolName = data.tool_name || data.tool || '';
-    const isWrite = /^(Write|Edit|MultiEdit|NotebookEdit)$/.test(toolName);
-
-    // Check file_path parameter (Read, Write, Edit tools)
-    const filePath = toolInput.file_path || toolInput.path || '';
-    const pathPatterns = isWrite ? writePatterns : scanPatterns;
-    if (filePath && isBlocked(filePath, pathPatterns)) {
-      console.error(`⛔ Blocked: ${filePath} (contains blocked directory)`);
-      process.exit(2);
-    }
-
-    // Check command parameter (Bash tool)
-    const command = toolInput.command || '';
-    if (command && !isAllowedBuildCommand(command)) {
-      const matched = findBlockedInCommand(command, scanPatterns);
-      if (matched) {
-        console.error(`⛔ Blocked: command accesses ${matched}`);
-        process.exit(2);
-      }
-    }
-
-    // Check pattern parameter (Glob, Grep tools)
-    const pattern = toolInput.pattern || '';
-    if (pattern && isBlocked(pattern, scanPatterns)) {
-      console.error(`⛔ Blocked: pattern ${pattern} (contains blocked directory)`);
+    const reason = blockReason(toolName, toolInput, scanPatterns, writePatterns);
+    require('./lib/gate-ledger.cjs').recordGateHit('scout-block', reason, { tool_name: toolName, tool_input: toolInput });
+    if (reason) {
+      console.error(`⛔ Blocked: ${reason}`);
       process.exit(2);
     }
     process.exit(0);
@@ -269,5 +279,6 @@ if (require.main === module) {
     isAllowedBuildCommand,
     loadCustomPatterns,
     findBlockedInCommand,
+    blockReason,
   };
 }

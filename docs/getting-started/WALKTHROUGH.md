@@ -187,4 +187,17 @@ Ready to commit? (yes / no)
 
 **Two approvals. 18 minutes. Production-ready JWT auth with 94% coverage and security review.**
 
+### The Sprint Contract is a short checklist file
+
+When you approve the design, the "done" list is saved as a checklist: `.claude/logs/runs/<run-id>/rubric.json`.
+
+- **Up to 8 lines, each one yes or no.** A line is either a command that must succeed (your tests, your linter) or a question a separate reviewer answers ("Does a wrong password show an error?"). There are never more than 3 questions.
+- **Every line says where it came from**: your goal, your repo's own test and lint commands, your task's acceptance criteria, or your repo's `docs/QC_RUBRIC.md` if it has one. A line with no source is thrown out, and you are told.
+- **One optional question about a goal.** Before the checklist is saved you may pick one extra goal, for example "keep the docs up to date". Just press Enter to skip it; nothing waits on your answer.
+- **You can edit the list** before you approve it: add, remove or reword lines.
+- **The list is locked when you approve it.** If the checklist or the tests it points to change later without a new approval, the final check fails with `rubric_or_tests_changed_after_freeze`, and you are asked whether to undo the change or approve it.
+- **Questions go to the independent verifier**, the same blind second opinion used elsewhere. The agent that wrote the code never grades it.
+
+Whether a checklist actually makes results better has not been measured yet. A test harness for that comparison ships with the plugin (`scripts/quality/rubric-ab.cjs`). It does nothing until you run it with `--run`.
+
 ---

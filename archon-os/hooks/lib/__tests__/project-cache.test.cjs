@@ -39,14 +39,23 @@ function rmTmp(dir) {
   try { fs.rmSync(dir, { recursive: true, force: true }); } catch (_) {}
 }
 
-describe('project-cache: new invalidation API surface (STORY-0013)', () => {
-  test('exports the new functions + schema constant', () => {
-    expect(typeof cache.getGitHead).toBe('function');
-    expect(typeof cache.calculateContentHash).toBe('function');
-    expect(typeof cache.resolveWatchMode).toBe('function');
-    expect(typeof cache.getCacheStaleness).toBe('function');
+describe('project-cache: API surface', () => {
+  // Only what real callers use (hooks/session-start.cjs, scripts/context-snapshot.cjs,
+  // scripts/quality/rubric.cjs → detectTestInfra) plus isCacheValid/CACHE_SCHEMA_VERSION,
+  // which getCacheStaleness is built on. The old detect/save/workspace API had no caller.
+  test('exports exactly the functions real callers use', () => {
+    expect(Object.keys(cache).sort()).toEqual([
+      'CACHE_SCHEMA_VERSION',
+      'PROJECT_CONTEXTS_DIR',
+      'calculateContentHash',
+      'detectTestInfra',
+      'getCacheStaleness',
+      'getDetectionPath',
+      'getGitHead',
+      'getProjectName',
+      'isCacheValid',
+    ]);
     expect(typeof cache.CACHE_SCHEMA_VERSION).toBe('number');
-    expect(Array.isArray(cache.STRUCTURAL_DIRS)).toBe(true);
   });
 });
 
@@ -67,7 +76,7 @@ describe('project-cache: getGitHead', () => {
   });
 });
 
-describe('project-cache: calculateContentHash + resolveWatchMode (project-type-aware)', () => {
+describe('project-cache: calculateContentHash (project-type-aware)', () => {
   test('content hash is stable across calls for an unchanged dir', () => {
     const tmp = mkTmp('af-stable-');
     try {
@@ -83,22 +92,23 @@ describe('project-cache: calculateContentHash + resolveWatchMode (project-type-a
     }
   });
 
-  test('uses key-files mode when a KEY_FILE exists', () => {
+  test('a KEY_FILE edit changes the hash (key-files projects)', () => {
     const tmp = mkTmp('af-keyfiles-');
     try {
       fs.writeFileSync(path.join(tmp, 'package.json'), '{"name":"x"}');
-      expect(cache.resolveWatchMode(tmp)).toBe('key-files');
+      const before = cache.calculateContentHash(tmp);
+      expect(before).not.toBe('empty');
+      fs.writeFileSync(path.join(tmp, 'package.json'), '{"name":"x","version":"2"}');
+      expect(cache.calculateContentHash(tmp)).not.toBe(before);
     } finally {
       rmTmp(tmp);
     }
   });
 
-  test('falls back to structural mode for a markdown/plugin project (no KEY_FILES)', () => {
-    const tmp = mkTmp('af-structural-');
+  test('a dir with neither KEY_FILES nor structural dirs hashes to "empty"', () => {
+    const tmp = mkTmp('af-none-');
     try {
-      fs.mkdirSync(path.join(tmp, 'skills'));
-      fs.writeFileSync(path.join(tmp, 'skills', 's.md'), 'x');
-      expect(cache.resolveWatchMode(tmp)).toBe('structural');
+      expect(cache.calculateContentHash(tmp)).toBe('empty');
     } finally {
       rmTmp(tmp);
     }

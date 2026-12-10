@@ -3,8 +3,9 @@
  * project-rules-seed.cjs — `/project init` step: seed stack best-practice rules.
  *
  * Detects the stack with the existing detectFramework() and copies the matching
- * skills/framework-expert/refs/<ref>.md into <project>/.claude/rules/stack/,
- * which Claude Code auto-loads every session. Once seeded, the file is
+ * skills/framework-expert/refs/<ref>.md into <project>/.claude/rules/stack/.
+ * Each ref carries `paths:` frontmatter, so Claude Code loads the seeded rule
+ * only when a matching file is touched, not every session. Once seeded, the file is
  * PROJECT-OWNED: edit it freely; it is never overwritten without --force.
  *
  * The ref population comes from readdirSync(refs/) (id = filename). Only
@@ -84,10 +85,16 @@ function seed({ dir, force = false, dryRun = false }) {
       result.skipped.push(name);
       continue;
     }
-    const body = fs.readFileSync(path.join(REFS_DIR, name), 'utf8').trim();
+    const ref = fs.readFileSync(path.join(REFS_DIR, name), 'utf8');
+    // The ref's `paths:` frontmatter must stay at the very top: Claude Code reads
+    // a rule's frontmatter only there, and with it loads the rule only when a
+    // matching file is touched instead of every session.
+    const fm = ref.match(/^---\n[\s\S]*?\n---\n/);
+    const frontmatter = fm ? fm[0] : '';
+    const body = ref.slice(frontmatter.length).trim();
     const header = `<!-- archon-seed: source=skills/framework-expert/refs/${name} plugin=${version}`
       + ' — project-owned, edit freely; re-seed with project-rules-seed.cjs --force -->';
-    fs.writeFileSync(target, `${header}\n\n${body}\n`);
+    fs.writeFileSync(target, `${frontmatter}${frontmatter ? '\n' : ''}${header}\n\n${body}\n`);
     result.written.push(name);
   }
   return result;

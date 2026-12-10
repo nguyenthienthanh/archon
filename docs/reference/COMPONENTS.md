@@ -7,7 +7,8 @@ audience: active-user
 # What ships in the box
 
 Component counts and the architecture they sit in. These numbers are generated from the
-tree, not hand-maintained — `scripts/sync-version.sh` is what keeps them honest.
+tree, not hand-maintained — `archon-os/scripts/ci/generate-stats.sh` produces them and
+`archon-os/scripts/ci/validate-counts.sh` keeps them honest.
 
 ---
 

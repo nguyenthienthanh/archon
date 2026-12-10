@@ -7,7 +7,7 @@ Load after `SKILL.md` Steps 0–1, for runs sized **deep** (and `fasttrack:`). T
 1. Read `rules/workflow/workflow-deliverables.md` (what each phase must leave on disk; gate check).
 2. **Validate the prompt** — score it per `rules/core/prompt-validation.md`; below threshold → ask focused questions first (`rules/core/no-assumption.md`).
 3. **Socratic discovery** — the 3 probes of `rules/workflow/requirement-challenger.md`: scope and non-goals · failure modes and edge cases · architecture and dependencies. Then present **2 trade-off approaches** (e.g. fast/minimal vs robust/extensible). Never accept a vague prompt passively. Force prefixes skip this.
-4. **Sprint Contract** — agree the "done" criteria before Phase 2. Anchored to a plan task: seed from its acceptance criteria; they may be amended but not weakened without a `manual_override.json` audit entry.
+4. **Sprint Contract** — agree the "done" criteria before Phase 2. The contract is the rubric file, built and frozen at the Phase 1 gate: read `flows/rubric.md` § 1 (it also asks the one-line goal question, default `none`). Anchored to a plan task: seed from its acceptance criteria; they may be amended but not weakened without a `manual_override.json` audit entry.
 
 ## Announce who does what — every phase transition and every dispatch
 
@@ -99,6 +99,8 @@ phase2_layers[3]{layer,framework_default,when_to_write}:
 
 No e2e runner but the task warrants one → ask the user: install Playwright, use an existing runner, or accept unit-only with `escalation_declined: e2e` recorded in run state. After any runner: read the output — "passed" with no pass count means 0 tests collected.
 
+Tests RED and accepted → re-freeze the rubric with the new test files (`flows/rubric.md` § 2).
+
 ## Phase 3 — Build GREEN
 
 - **Reuse before write (HARD):** grep the repo, check the stdlib and `package.json` before writing any helper; minimal code for today's callers.
@@ -109,10 +111,11 @@ No e2e runner but the task warrants one → ask the user: install Playwright, us
 - The P3 builder refactors; fresh `security` + `tester` review with the `code-reviewer` skill (8 aspects, verified findings, blocking / non-blocking / nit) → `CODE_REVIEW.md`.
 - **Reuse check (blocking):** a hand-written function duplicating an existing stdlib / repo / dependency one is a finding; the fix is the existing call.
 - Final lint gate (`rules/workflow/post-implementation-linting.md`); factual claims go through the `chain-of-verification` skill.
+- **Rubric eval** — `flows/rubric.md` § 3: check items run, judged items go to `independent-verifier`; a failed item or a rubric/test change after freeze stops the phase.
 
 ## Phase 5 — Finalize
 
-`rules/workflow/git-workflow.md` (commit + push discipline). Anchored run: sync the task status back to the plan tree and update the feature link to `done` (`operations.md` § Feature link).
+Final rubric eval first (`flows/rubric.md` § 3). Then `rules/workflow/git-workflow.md` (commit + push discipline). Anchored run: sync the task status back to the plan tree and update the feature link to `done` (`operations.md` § Feature link).
 
 ## Fast-track
 

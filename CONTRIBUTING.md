@@ -110,8 +110,7 @@ cp .envrc.template .envrc
 │   ├── archon                       # CLI wrapper
 │   ├── af                           # symlink -> archon (the pre-v4 name)
 │   ├── audit/                       # Reference-integrity + portability gates
-│   ├── gen-plugin-readme.sh         # archon-os/README.md <- README.md
-│   └── sync-version.sh              # Version synchronization
+│   └── gen-plugin-readme.sh         # archon-os/README.md <- README.md
 ├── CONTRIBUTING.md                  # This file
 └── README.md                        # Project overview
 ```
@@ -174,36 +173,22 @@ We use **Semantic Versioning** (SemVer):
 - **Major.Minor.Patch** (e.g., `5.0.0`)
 - **Suffixes:** `-alpha`, `-beta`, `-rc1`
 
-### Synchronizing Versions
+### Bumping the Version
 
-Use the version sync script to update versions across all files:
+One script does it: `archon-os/scripts/release.sh`. The list of files it
+edits is the "Canonical version locations" header at the top of that script —
+read it there rather than here.
 
 ```bash
-# Update to new version
-./scripts/sync-version.sh 1.0.0
+# Bump every canonical version location + stamp the CHANGELOG, run the gates
+bash archon-os/scripts/release.sh prepare 1.0.0 "Release title"
 
-# Review changes
-git diff
-
-# Commit
-git commit -am "chore: Bump version to 1.0.0"
+# Review, commit, PR, merge — then on main:
+bash archon-os/scripts/release.sh publish 1.0.0
 ```
 
-### Files with Version Numbers
-
-The sync script updates (the authoritative list is `MD_FILES` / `JSON_FILES` /
-`YAML_FILES` in `scripts/sync-version.sh`):
-- `archon-os/.claude-plugin/plugin.json`
-- `.claude-plugin/marketplace.json`
-- `archon-os/CLAUDE.md` — the canonical-instructions comment
-- `README.md` — nav line and the sample `/archon status` output. It is the landing
-  page, not the spec: deep technical content belongs in `docs/` (see
-  `docs/contributing/README.md`). `archon-os/README.md` is GENERATED from it —
-  run `bash scripts/gen-plugin-readme.sh`, never edit it by hand.
-- `archon-os/ccpm-config.yaml` — only if you generated one locally (gitignored)
-
-**Manual Update:**
-- `docs/reference/CHANGELOG.md` — add release notes
+`archon-os/README.md` is GENERATED from the root `README.md` — run
+`bash scripts/gen-plugin-readme.sh`, never edit it by hand.
 
 > Version footers were removed from the component READMEs in v2.1.0+, so there
 > is nothing to bump in `docs/agents-reference/README.md`, `skills/README.md` and friends.
@@ -441,21 +426,15 @@ Brief description of changes
 
 **For Maintainers:**
 
-1. **Update Version**
+1. **Prepare** — write the release notes under `## [Unreleased]` in
+   `docs/reference/CHANGELOG.md`, then:
 ```bash
-# Sync version across files
-./scripts/sync-version.sh 1.0.0
-
-# Update CHANGELOG.md
-# Add release date and notes
+bash archon-os/scripts/release.sh prepare 1.0.0 "Release title"
 ```
 
-2. **Commit and Tag**
+2. **Commit, PR, merge, then tag + GitHub release**
 ```bash
-git add .
-git commit -m "chore: Release v1.0.0"
-git tag v1.0.0
-git push origin main --tags
+bash archon-os/scripts/release.sh publish 1.0.0
 ```
 
 3. **GitHub Release**

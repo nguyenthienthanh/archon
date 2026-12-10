@@ -4,16 +4,16 @@
  *
  * Fires: PreToolUse (Edit | Write | Bash) — when proposed tool calls would
  *        mutate files that a pending-confirm sibling task also targets.
- * Purpose: Run conflict-detector L1+L2 before T4 dispatch. If conflict
- *          detected and confidence is high, write a CONFLICT-NNNNN record
+ * Purpose: Run conflict-detector L1 (file overlap) before T4 dispatch. If a
+ *          conflict is detected, write a CONFLICT-NNNNN record
  *          to .claude/plans/conflicts.jsonl and emit a hint to invoke
  *          conflict-arbiter.
  *
  * Behavior:
  *   - Silent if no .claude/plans/active.json or active.task null
  *   - Resolve siblings under same parent T3 with status: planned (pending-confirm)
- *   - Run scripts/conflicts/check-l1-files.sh
- *   - On L1 overlap with confidence < 0.95 → also run check-l2-syntactic.sh
+ *   - Run scripts/conflicts/check-l1-files.sh (the only layer that exists; the
+ *     L2 function-overlap script never ran and was removed)
  *   - On any conflict → mint CONFLICT-NNNNN, append conflicts.jsonl, emit
  *     stderr hint + history.jsonl event
  *
@@ -41,7 +41,6 @@ const HISTORY_FILE = path.join(PLANS_DIR, resolvePlansDir.PLAN_LOG_FILES.history
 const CONFLICTS_FILE = path.join(PLANS_DIR, resolvePlansDir.PLAN_LOG_FILES.conflicts);
 const COUNTERS_FILE = path.join(PLANS_DIR, '.counters.json');
 const L1_SCRIPT = path.join(PLUGIN_ROOT, 'scripts', 'conflicts', 'check-l1-files.sh');
-const L2_SCRIPT = path.join(PLUGIN_ROOT, 'scripts', 'conflicts', 'check-l2-syntactic.sh');
 
 function safeExit(code = 0) { process.exit(code); }
 
@@ -59,7 +58,7 @@ function buildConflictRecord({ taskId, detectedLayer, conflictPayload, conflictI
     detected_at: ts,
     detected_by: 'pre-dispatch-conflict-check.cjs',
     layer: detectedLayer,
-    type: detectedLayer === 'L1' ? 'file_overlap' : 'function_overlap',
+    type: 'file_overlap', // L1 is the only layer that runs
     participants: [
       { task: taskId, role: 'proposed' },
       ...(conflictPayload.with || []).map((s) => ({ task: s, role: 'pending-confirm' })),
@@ -135,24 +134,8 @@ function main() {
 
   if (!l1Output.overlap) return;
 
-  let detectedLayer = 'L1';
-  let conflictPayload = l1Output;
-
-  // If L1 confidence not high enough, drill into L2.
-  if (l1Output.confidence < 0.95 && fs.existsSync(L2_SCRIPT) && l1Output.files) {
-    const l2Result = spawnSync('bash', [
-      L2_SCRIPT, '--files', l1Output.files.join(','),
-    ], { encoding: 'utf-8', timeout: 2000, cwd: process.cwd() });
-
-    let l2Output;
-    try { l2Output = JSON.parse(l2Result.stdout || '{}'); }
-    catch { l2Output = {}; }
-
-    if (l2Output.overlap) {
-      detectedLayer = 'L2';
-      conflictPayload = { ...l1Output, ...l2Output };
-    }
-  }
+  const detectedLayer = 'L1';
+  const conflictPayload = l1Output;
 
   const conflictId = nextConflictId();
   const ts = new Date().toISOString();

@@ -81,9 +81,12 @@ function main() {
   if (!toolName) process.exit(0);
   if (NO_CHECKS_APPLY.has(toolName)) process.exit(0);
 
-  if (consumeBypassFlag()) process.exit(0);
-
-  const { code, stderr } = runTier1(toolName, input && input.tool_input);
+  // A bypassed call is recorded as an allow: blocked-then-bypassed on the same
+  // input is exactly the probable-false-positive signal the ledger counts.
+  const bypassed = consumeBypassFlag();
+  const { code, stderr } = bypassed ? { code: 0, stderr: '' } : runTier1(toolName, input && input.tool_input);
+  require('./lib/gate-ledger.cjs').recordGateHit('pre-flight', code === 2 && (stderr.split('\n').find((l) => l.includes(' FAIL')) || 'blocked'), { tool_name: toolName, tool_input: input && input.tool_input });
+  if (bypassed) process.exit(0);
   if (stderr) process.stderr.write(stderr);
 
   if (code === 2) {

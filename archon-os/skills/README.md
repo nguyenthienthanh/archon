@@ -77,7 +77,7 @@ Hierarchical-planning and safety-gate companions (v3.7.0+):
 planning[7]{name,purpose}:
   plan-validator,Runs all 8 plan-tree invariants on demand (spec §6.7)
   plan-archivist,Compress completed T2 branch into archive summary
-  conflict-detector,L1 file-overlap + L2 function-overlap between sibling T4 tasks
+  conflict-detector,L1 file-overlap between sibling T4 tasks (only layer implemented)
   failure-classifier,Classify execution failures F1-F5 (deterministic; no LLM)
   self-healing-orchestrator,Propose patches for F2/F3 failures — user approval required
   preflight-validator,Tier 1 bash linters wrapper (scripts/preflight/run-all.sh)

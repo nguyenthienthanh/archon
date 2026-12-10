@@ -67,7 +67,7 @@ const AVAILABLE_AGENTS = [
   'lead', 'architect', 'frontend', 'mobile', 'strategist',
   'security', 'tester', 'devops', 'scanner',
   'master-planner', 'feature-architect', 'story-planner', 'replanner',
-  'epic-summarizer', 'conflict-arbiter',
+  'epic-summarizer', 'conflict-arbiter', 'build-error-resolver',
 ];
 
 // Suggestion rules

@@ -166,7 +166,8 @@ same `--rebuttal`/`new_evidence` path, and the blind judge decides. A peer never
 grading a producer is the bias this skill exists to remove.
 
 **Earn its place:** if the flip log shows round 2 overturning correct round-1 verdicts more often than it fixes
-wrong ones, turn the round off. Measure it; don't argue it.
+wrong ones, turn the round off. Measure it; don't argue it:
+`node scripts/perf/gate-bench.cjs --debate` prints the flip rate and each round1->round2 transition.
 
 ```toon
 config[3]{env,default,meaning}:
@@ -175,8 +176,11 @@ config[3]{env,default,meaning}:
   ARCHON_VERIFIER_LOOP_CAP,2,retries before a human is asked
 ```
 
-`ARCHON_CLAIM_GATE=false` disables the PostToolUse scope gate only; the explicit
-`--gate` / `--aggregate` path stays available.
+The PostToolUse scope gate is **warn-only by default**: its verdict reaches the model as
+context and nothing is blocked (gate-bench measured 36% false positives, and a
+post-tool block prevents nothing). `ARCHON_CLAIM_GATE=block` makes it block again;
+`ARCHON_CLAIM_GATE=false` turns it off. The explicit `--gate` / `--aggregate` path is
+unaffected.
 
 ---
 

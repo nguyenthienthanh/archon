@@ -24,7 +24,7 @@ v3.7.0 introduced **eight features** that compose into one cohesive OS; v3.7.2 +
 | 2 | **Reasoning Trace Audit** | Every Claude decision is forensically recorded with grounded evidence | ✅ |
 | 3 | **Semantic Session Reset** | Finished an Epic? Distill it into permanent memory, then reset cleanly | ✅ |
 | 4 | **Pre-flight Validation** | Bash linters block bad AI output before it hits disk | ✅ Tier 1 · 🚧 Tier 2 OPA |
-| 5 | **Semantic Conflict Detection** | L1-L4 layered detection prevents silent overwrites between parallel tasks | ✅ L1+L2 · 🚧 L3+L4 LLM |
+| 5 | **Semantic Conflict Detection** | L1-L4 layered detection prevents silent overwrites between parallel tasks | ✅ L1 · ⛔ L2 not implemented · 🚧 L3+L4 LLM |
 | 6 | **Self-Healing Orchestrator** | Auto-diagnose F2/F3 failures, propose patches — never auto-apply | ✅ manual · 🚧 auto-trigger |
 | 7 | **MCP Security Layer** | Per-agent allowlist, audit log, rate limits — defense for external integrations | ✅ |
 | 8 | **Phase-Role Binding** | Phase 4 reviewer MUST differ from Phase 3 builder (Generator ≠ Evaluator) | ✅ |
@@ -71,9 +71,9 @@ Long projects accumulate decisions that don't fit in a context window. When a Fe
 
 Bash linters that block bad AI output before it hits disk. Tier 1 ships seven checks (path safety, command allowlist, secret patterns, frontmatter shape, markdown sanity, slash-syntax currency, doc maturity). Tier 2 (queued for v3.8) adds OPA + five `.rego` policies for declarative org-specific gates. Hook-driven — fires on Write/Edit. Bypass with 3-warn confirmation when the linter is wrong. Disable with `ARCHON_PREFLIGHT_DISABLED=true`. Full rules in [BENEFITS.md Part 9 §4](BENEFITS.md#part-9--the-8-pillars-of-the-planning-first-llm-os-v370).
 
-### 5 · Semantic Conflict Detection  ✅ L1+L2 · 🚧 L3+L4
+### 5 · Semantic Conflict Detection  ✅ L1 · 🚧 L3+L4
 
-Parallel `/run` tasks can step on each other. v3.7 ships L1 (file-overlap) and L2 (function/region overlap) deterministic checks, plus a freeze-cascade state machine that pauses descendants when a parent conflicts. L3 (semantic, LLM-judged) and L4 (architectural, LLM-judged) ship in v3.7.0-rc.1+. `conflict-arbiter` adjudicates — outcomes recorded to `conflicts.jsonl` + history. Disable LLM tiers with `ARCHON_CONFLICT_LLM_DISABLED=true`. Full state machine + sample conflicts in [BENEFITS.md Part 9 §5](BENEFITS.md#part-9--the-8-pillars-of-the-planning-first-llm-os-v370).
+Parallel `/run` tasks can step on each other. Only L1 (file-overlap, deterministic) runs. An L2 (function/region overlap) script shipped in v3.7 but never ran and compared a file with itself; it was removed in 4.0. Alongside L1 there is a freeze-cascade state machine that pauses descendants when a parent conflicts. L3 (semantic, LLM-judged) and L4 (architectural, LLM-judged) ship in v3.7.0-rc.1+. `conflict-arbiter` adjudicates — outcomes recorded to `conflicts.jsonl` + history. Disable LLM tiers with `ARCHON_CONFLICT_LLM_DISABLED=true`. Full state machine + sample conflicts in [BENEFITS.md Part 9 §5](BENEFITS.md#part-9--the-8-pillars-of-the-planning-first-llm-os-v370).
 
 ### 6 · Self-Healing Orchestrator  ✅ manual · 🚧 auto-trigger
 
@@ -96,7 +96,7 @@ The Phase 4 reviewer **MUST** differ from the Phase 3 builder. Generator ≠ Eva
 | 2 — Reasoning Trace | tracer hook (writes per-task `trace.jsonl` inside the task folder, v3.7.3), grounding-discipline, `/trace` queries | helper CLI scripts (deferred per [issue #6](https://github.com/nguyenthienthanh/archon/issues/6)) |
 | 3 — Session Reset | epic-summarizer, permanent-memory-loader (`.claude/memory/`), `/reset-session` | — |
 | 4 — Pre-flight | 7 Tier-1 bash linters, hook, bypass with 3-warn | Tier 2 OPA + 5 `.rego` policies |
-| 5 — Conflict Detection | L1 (file) + L2 (function) + freeze cascade + arbitration | L3 (semantic LLM) + L4 (architectural LLM) |
+| 5 — Conflict Detection | L1 (file) + freeze cascade + arbitration | L2 (function), L3 (semantic LLM), L4 (architectural LLM) |
 | 6 — Self-Healing | manual `/heal diagnose`, ≥0.7 confidence, never auto-apply | auto-trigger hook on F2/F3 classification |
 | 7 — MCP Security | per-agent allowlist + audit + rate limits + sanitizer | SQLite WAL for audit ([issue #8](https://github.com/nguyenthienthanh/archon/issues/8)) |
 | 8 — Phase-Role | hard rule in `cross-review-workflow.md` + run-orchestrator | — |

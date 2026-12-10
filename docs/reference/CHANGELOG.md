@@ -12,6 +12,170 @@ All notable changes to Archon OS will be documented in this file.
 
 ## [Unreleased]
 
+### Dead code and stale claims (wave: deadcode)
+
+- **Destructive SQL to a database MCP server is now refused.** `db-access-policy.md` said it was
+  blocked; nothing blocked it. `mcp-call-gate` now exits 2 on `DROP`, `TRUNCATE`,
+  `ALTER … DROP` and `DELETE FROM` without `WHERE` sent to a server named like a database
+  (postgres, mysql, sqlite, supabase, …), audited as `destructive_op_blocked`.
+  `ARCHON_DB_ALLOW_DESTRUCTIVE=1` lets it through. The rule now states exactly that, and what is
+  not enforced (writes, `GRANT`, redis); the DB allowlist, read-only default and `--allow-write`
+  it described never existed.
+- **Destructive-SQL check reads SQL the way the server does.** Comments were stripped before
+  string literals, so `SELECT '--'; DROP TABLE users` hid the DROP and `RETURNING 'WHERE'` faked a
+  scoped delete. One left-to-right lexer now blanks comments and literals together; dollar-quoted
+  bodies (`DO $$ … $$`) and literals passed to `EXECUTE` / `EXEC` are checked as SQL; `DELETE users`
+  (no `FROM`) and a WHERE only inside a subquery count as unscoped; arguments nested deeper than
+  32 levels block. Servers named `database`, `db`, `d1`, `dbhub`, `clickhouse`, `mongo…` count as
+  databases (`dbx`, `d10` do not).
+- **Conflict detection is L1 only, and says so.** `check-l2-syntactic.sh` never ran (L1 always
+  reports confidence 1.0; L2 ran only below 0.95) and, run by hand, compared a file's symbols
+  with themselves. Deleted, with the claims in the manifests, skill and reference docs.
+- **Removed 20 scripts nothing calls**, among them `response-save.sh` (`eval "$COMMAND"`),
+  `scripts/test/*`, `perf/baseline-hook-fanout.sh` (superseded by `hook-bench.cjs`),
+  `sanitize-mcp-input.sh` (a jq copy of the gate's in-process redaction) and the repo-root
+  `scripts/sync-version.sh` (use `archon-os/scripts/release.sh`). Also `hooks/lib/session-state.cjs`;
+  `hooks/lib/project-cache.cjs` shrank from 1,111 to 302 lines.
+- **One project-root finder and one component counter** for the shell scripts
+  (`scripts/lib/project-root.sh`, `scripts/lib/component-counts.sh`) instead of copies.
+  `measure-performance.sh` now prints `generate-stats.sh` output instead of its own
+  `autoInvoke`-based "always loaded" figure.
+- `plugin.json#mcp_rate_limits.default` removed — the gate never read it.
+- Docs: checkpoints are opt-in refs under `refs/archon/checkpoints/`, not branch commits; the
+  session-start status-line tip points at `/archon statusline install`.
+
+### Prompt kit (ported from ECC)
+
+- **Token-based `/compact` suggestion.** On Stop, `hooks/compact-handoff.cjs` reads the newest
+  assistant `usage` in the session's own transcript. At 160K tokens, then every 60K more, it saves
+  the handoff and asks the user to `/compact` at the next logical boundary
+  (`ARCHON_COMPACT_SUGGEST_TOKENS`, 0 = off; `ARCHON_COMPACT_SUGGEST_INTERVAL`).
+- **Handoff: "Tried and failed" and "Not tried yet".** `--save --tried-failed "…" --not-tried "…"`
+  (repeatable), plus the tool calls whose result was an error, read from the transcript. An
+  auto save keeps what a manual handoff wrote. Each handoff records its worktree, so one from
+  another worktree or project is never resumed, listed or shown.
+- **Handoff "Tried and failed" is redacted.** The first 100 characters of a failed command (a
+  `curl -H "Authorization: token …"`, a `--password=…`) and its error line were written to
+  `.claude/handoffs/*.json` as-is. Both now go through `redactText` before clipping. Redaction is
+  one module, `hooks/lib/redact.cjs` (`sanitizeForAudit` moved there from `mcp-call-gate`, which
+  now also recognises `gho_/ghs_/ghu_/ghr_` and `github_pat_` tokens).
+- **`/run` sizing:** when signals disagree, the highest size any signal reaches wins. A change
+  touching auth, input, queries, paths, crypto, secrets or a public contract is at least
+  standard.
+- **Phase 4 ends with a fixed verification report:** build, types, lint, tests, secret scan,
+  diff review, then "Goal met: YES | NO" (`templates/code-review.md`).
+- **`code-reviewer` large diff mode:** reviewers by aspect in parallel → merge by evidence →
+  each blocker through `independent-verifier`. A finding only leaves "blocking" when it is
+  REFUTED.
+- **New agent `build-error-resolver`:** smallest diff to a green build, never touches
+  architecture, no `@ts-ignore` or loosened flags as a fix (16 agents).
+- **Rule 0 (reuse before write)** gains the reuse / extend / compose / write-new decision table.
+- **`agent-detector` model hint** for dispatched subagents: sonnet by default, the session
+  model on the first failed attempt or above 5 files. The session model stays the ceiling.
+- **Stack rules seeded by `/project init` are path-scoped** (`paths:` frontmatter), so Claude
+  Code loads them only when a matching file is touched.
+- Always-loaded listing: 3,807 → 3,778 tokens (`stats.json`).
+
+### Changed — one instinct store replaces four learning hooks
+
+- **Instincts** (modelled on ECC continuous-learning-v2): each lesson is one JSON file — id, trigger, lesson, domain, confidence, scope, created/last-seen, source projects, evidence count — in `<project>/.claude/instincts/` or `~/.claude/instincts/` (global). Confidence starts low and climbs per sighting to a cap; a TTL since last seen prunes; an instinct held by several projects with a high mean confidence is promoted to global. Every limit is a constant in `hooks/lib/instincts.cjs`.
+- **Learning runs once per session**, at SessionEnd (`hooks/instincts.cjs`, hook id `instincts`), over the session transcript with a byte cursor — no longer on every prompt (`auto-learn`) or every Write/Edit/Bash (`smart-learn`, `feedback-capture`), nor by scanning files at SessionStart (`workflow-edit-learn`).
+- **Session start loads the relevant instincts** — capped in count and characters, ranked by confidence plus project, stack and branch-name relevance (deterministic, ported from ECC `instinct-relevance.js`).
+- **No "project" lessons from outside a project.** `findProjectRoot` stops at the first folder with a `.claude/`, and `~/.claude` always exists, so a session in `~/Downloads/x` resolved to `$HOME` and wrote its lessons and `.state.json` into the global store, skipping promotion. Such a session now neither learns nor loads project instincts. `.state.json` / `.sightings.json` are merged onto the file as it is at write time (two sessions ending together keep each other's cursor and votes), and the transcript is read from the saved cursor in 1 MB chunks instead of whole.
+- **`/archon learn instincts`** lists, shows, edits, forgets and previews instincts (`scripts/learn/instincts.cjs`).
+- **One-time migration**: the first SessionEnd in a project imports `.claude/cache/auto-learn-cache.json`, `.claude/cache/learned-patterns.md` and `.claude/learning/patterns.json` (idempotent; marked in `.claude/instincts/.state.json`). The old cache files are left on disk, unread.
+- **Removed**: `auto-learn.cjs`, `smart-learn.cjs`, `workflow-edit-learn.cjs`, `feedback-capture.cjs` (hooks 52 → 49). Dropped on purpose: smart-learn's "patterns" were inferred from the model's own successful writes and commands, not from the user (migrated at the lowest confidence, never loaded unless confirmed); feedback-capture never fired (it keyed on a `source: "assistant"` payload field Claude Code does not send); approvals and the Supabase copy of auto-learn feedback are no longer recorded. Workflow events and session metrics still go through `lib/learning.cjs` as before.
+
+### Sprint Contract as a rubric file
+
+- **`scripts/quality/rubric.cjs`** (`profile` · `build` · `freeze` · `eval`, zero model calls) writes the deep-flow
+  Sprint Contract to `.claude/logs/runs/<run-id>/rubric.json`: at most 8 pass/fail items, at most 3 of them judged
+  questions, each with a `provenance`; items without one are dropped and reported. Command items come from the
+  repo's `docs/QC_RUBRIC.md` when it has one (exit-coded BLOCK rows, provenance `qc-rubric:<ID>`), then from the
+  repo profile (test, lint, typecheck, preflight secret scan). Judged items come from the task's acceptance
+  criteria. One optional goal question at Phase 1, default `none`, never blocks.
+- **`eval`** runs the command items and hands judged items to the existing `independent-verifier` in its
+  `blind_input` shape. **`freeze`** stores sha256 of the rubric and of the test files it points to; a change
+  after the gate fails with `rubric_or_tests_changed_after_freeze`.
+- **`eval` refuses a rubric that was never frozen** (`reason: rubric_not_frozen`, exit 1, nothing
+  runs) unless `--allow-unfrozen` is passed to dry-run a draft. Before, an unfrozen rubric was
+  evaluated whenever `--expect-sha` was left out, so the anti-gaming hash could be skipped.
+- **`run-orchestrator`**: details live in the new on-demand `flows/rubric.md`; `SKILL.md` gained one table row.
+- **`scripts/quality/rubric-ab.cjs`**: A/B harness (rubric / placebo / none) with a 3-task stub corpus. Dry run by
+  default (no model call); `--run` executes. No benefit is claimed until it has been run.
+- `hooks/lib/project-cache.cjs` now exports `detectTestInfra`; `scripts/quality/diff-smells.cjs` exports
+  `TEST_PATH` and only runs its CLI when executed directly.
+
+### Gate measurement (gate-bench)
+
+- **Claim-scope gate is warn-only by default.** On the corpus it blocks 36% of results it
+  should allow, and as a PostToolUse hook a block prevents nothing; the verdict now reaches the
+  model as context. `ARCHON_CLAIM_GATE=block` restores blocking, `=false` turns it off.
+
+- **The blocking gates are now measured.** `scripts/perf/gate-bench.cjs` runs a labelled corpus
+  (`scripts/gate-corpus/`, 123 hook payloads across claim-scope, pre-flight, scout-block,
+  mcp-call-gate and research-write-guard) through the real hook processes and reports
+  TP/FP/TN/FN, precision, recall, FP rate and latency per gate. It exits 1 on any case the
+  committed baseline (`scripts/perf/gate-bench.baseline.json`) does not already list as wrong;
+  the same check runs in jest. No model calls.
+- **Gate-hit ledger.** Every blocking gate calls `recordGateHit()` (`hooks/lib/gate-ledger.cjs`),
+  which appends `{ts, gate, reason, input_hash}` to `.claude/logs/gate-hits.jsonl` (a hash, never
+  the input). An input the same gate blocked and later allowed (bypass, config change) is counted
+  as a probable false positive by `gate-bench.cjs --ledger`. `ARCHON_GATE_LEDGER=false` turns it off.
+- **Verifier flip rate.** `gate-bench.cjs --debate` reports how often the independent verifier's
+  rebuttal round overturned round 1, from `.claude/logs/verifier-debate.jsonl`.
+- **scout-block no longer blocks a Grep for a word.** A Grep `pattern` is a content regex, so
+  searching code for `build`, `dist` or `node_modules` scanned nothing but was blocked. Grep's
+  `path` and `glob` are checked instead. Corpus FP rate 20% -> 0%.
+- **pre-flight: power commands only in command position, `../` judged after resolving.**
+  `shutdown` / `reboot` / `halt` matched anywhere, so a grep for the word or a commit message
+  mentioning it was hard-blocked; and a `../../` path that resolves back inside the repo was
+  failed. Both fixed in the shell scripts and the in-process port. Corpus FP rate 42% -> 8%.
+- **pre-flight: "command position" now covers wrappers and sub-shells.** The narrowing above let
+  `bash -c "shutdown -h now"`, `env|time|nice|xargs|command reboot`, `true⏎reboot`, `` `reboot` ``,
+  `{ reboot; }`, `then reboot` and `systemctl reboot` through, and dropped `sudo -n shutdown` /
+  `sudo -u root halt` to a WARN. One pattern (shell and port) now blocks all of these, plus
+  `poweroff`; `grep halt`, `grep -c shutdown`, `echo shutdown` and commit messages still pass.
+- **pre-flight: protected paths under `$HOME` beyond `.ssh` / `.aws`.** With `../` judged after
+  resolving and all of `$HOME` a safe area, `../../../.zshrc` or `../../../.secrets/common.env`
+  passed. Two lists now, each defined once and mirrored in `check-path-safety.sh` and the port
+  (drift-tested), applied whether the path is spelled absolute, `~/…` or via `../`:
+  `HOME_PROTECTED` (Edit / Write) adds `.secrets`, `~/.claude/settings*.json`, `~/.claude/hooks`,
+  `.config/gh`, `.config/fish`, `.kube`, `.docker`, `.netrc`, `.npmrc`, `.git-credentials`,
+  `.pypirc` and the shell profiles; `HOME_READ_PROTECTED` (Read) is credential stores only, so
+  shell profiles, `~/.claude/*` and launch agents stay readable (a Read of `Library/LaunchAgents`
+  is no longer refused). Editing `~/.claude/settings.json` needs `/archon-os:preflight bypass`.
+  A project's own `.claude/` stays writable.
+
+### Hooks: profiles, quiet exits, loop warnings
+
+- **Hook profiles.** `ARCHON_HOOK_PROFILE=minimal|standard|strict` (default `standard`) picks
+  which hooks run; `ARCHON_DISABLED_HOOKS=id,id` switches single hooks off. Every hook's profiles
+  and the reason live in one table, `hooks/hook-profiles.json`; `minimal` keeps the blocking and
+  security gates plus compaction state. One decision function (`hooks/lib/hook-flags.cjs`) is
+  applied by `dispatch.cjs` per chain member and by the new `hooks/lib/run-hook.cjs`, which now
+  launches every hook `hooks.json` starts on its own (same process count). New CI gate
+  `scripts/ci/validate-hook-profiles.cjs`: a registered hook without a row, a stale row, or a
+  `node` hook launched past the gate fails.
+- **Behaviour change:** the per-edit "Run /project init" reminder is now `strict`-only.
+- **Stdin capped at 1 MB** (`ARCHON_HOOK_INPUT_MAX_BYTES`): a larger payload ends the hook or
+  chain with exit 0 and no output (one stderr record under `HOOK_LOG_LEVEL=debug`) — except
+  that a chain holding an enabled fail-closed gate (scout-block, pre-flight-validate,
+  research-write-guard, mcp-call-gate; `failClosed` in `hook-profiles.json`) blocks the call with
+  exit 2, so an oversized Write can never skip the safety checks.
+- **Disabling a security gate is no longer silent.** When `ARCHON_DISABLED_HOOKS` switches off a
+  hook marked `failClosed` (scout-block, pre-flight-validate, research-write-guard,
+  mcp-call-gate), one stderr line per hook invocation says so. `dispatch.cjs`'s header now
+  describes the oversized-input block for fail-closed chains instead of "exits 0 silently".
+- **Watchdog:** a hook process exits 0 within ~2 s of the Claude Code process that started it
+  dying, or at `ARCHON_HOOK_DEADLINE_MS` (default 10 min).
+- **token-tracker** tells the model (as `additionalContext`, once per session each) when the same
+  call repeats 5 times in a row and when more than 20 distinct files have been modified; its
+  50/70/85 % budget warnings moved from stderr to `additionalContext` too. No USD milestones:
+  hooks receive no cost data.
+- New jest suite guards that no registered hook echoes its input and that Stop prints nothing.
+  (`rate-limit-check.cjs`, the fixed line on every Stop, was already removed in alpha.7.)
+
 ## [4.0.0-alpha.7] - 2026-12-09 (Safer gates, 3x fewer hook processes, /run sized before it loads)
 
 ### Security

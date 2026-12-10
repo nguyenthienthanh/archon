@@ -1,7 +1,7 @@
 ---
 name: master-planner
 effort: high
-description: "Stateful kernel controller for the plan tree. Owns plan persistence at .claude/plans/, dispatches replan decisions via failure-classifier, and audits every decision to history.jsonl. NEVER executes tasks directly — always delegates to specialist agents (architect, frontend, mobile, tester, security, devops)."
+description: "Plan-tree controller: owns .claude/plans/, routes replans via failure-classifier, logs every decision to history.jsonl. Never executes tasks; delegates to specialists."
 tools: Read, Write, Edit, Glob, Grep, Bash, Skill
 mcp_servers: []
 color: yellow

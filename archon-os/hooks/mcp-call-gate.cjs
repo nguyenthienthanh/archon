@@ -13,6 +13,12 @@
  *   - Read allowlist from agent's frontmatter `mcp_servers:` field
  *     (default: all MCPs allowed — backward-compat)
  *   - Block calls to disallowed MCPs (exit 2)
+ *   - Block destructive SQL (DROP / TRUNCATE / ALTER … DROP / DELETE [FROM]
+ *     without a top-level WHERE, also inside dollar-quoted bodies and EXECUTE
+ *     literals) sent to a server whose name looks like a database (postgres,
+ *     mysql, sqlite, supabase, db, …) — exit 2, audited as
+ *     destructive_op_blocked. Arguments nested too deep to scan also block.
+ *     ARCHON_DB_ALLOW_DESTRUCTIVE=1 lets it through.
  *   - Rate-limit ONLY servers named in plugin.json#mcp_rate_limits; any other
  *     MCP server (the user's own, another plugin's) is never counted or blocked.
  *     Warn at 80% (soft); block at 100% (hard).
@@ -30,13 +36,14 @@
  *
  * Configuration:
  *   ARCHON_MCP_AUDIT_DISABLED=true        — skip audit (still enforce allowlist + rate limits)
+ *   ARCHON_DB_ALLOW_DESTRUCTIVE=1         — let destructive SQL through to database servers
  *   ARCHON_MCP_SESSION_WINDOW_MS=3600000  — rolling window for the per-session counter reset
  *   ARCHON_MCP_AUDIT_RETENTION_DAYS=30    — pruning happens via session-start sweep, not here
  *   plugin.json#mcp_rate_limits       — the servers that are rate-limited, and their caps
  *
  * Exit codes:
  *   0 — pass (call proceeds; audit appended)
- *   2 — BLOCK (allowlist violation OR hard rate limit hit)
+ *   2 — BLOCK (allowlist violation, destructive SQL, or hard rate limit hit)
  *
  * @version 3.0.0 (configured-servers-only limits, per-session counters, in-process redaction)
  */
@@ -48,6 +55,9 @@ const path = require('path');
 const { readHookInputCompat, findProjectRoot, findPluginRoot, atomicWrite } = require('./lib/hook-runtime.cjs');
 const { resolveMcpAuditFile } = require('./lib/security-dir.cjs');
 const { resolveSessionId } = require('./lib/config-utils.cjs');
+// Audit redaction lives in lib/redact.cjs (in-process; no shell, no jq), shared
+// with compact-handoff so there is one implementation.
+const { sanitizeForAudit, UNSANITIZED_PLACEHOLDER, MAX_AUDIT_DEPTH } = require('./lib/redact.cjs');
 
 const PLUGIN_ROOT = findPluginRoot();
 const PLUGIN_JSON = path.join(PLUGIN_ROOT, '.claude-plugin', 'plugin.json');
@@ -59,7 +69,6 @@ const AGENTS_DIR = path.join(PLUGIN_ROOT, 'agents');
 const AUDIT_FILE = resolveMcpAuditFile(findProjectRoot());
 const COUNTER_FILE = path.join(findProjectRoot(), '.claude', 'logs', '.mcp-rate-counter.json');
 
-const DEFAULT_LIMITS = { max_calls_per_minute: 30, max_calls_per_session: 200 };
 const HARD_BLOCK_LIMIT = 1.0;
 const SOFT_WARN_LIMIT = 0.8;
 // Rolling window after which the per-session counter is considered stale and
@@ -152,48 +161,139 @@ function planCall(serverCounter, limits, now) {
   return { next, usage, blocked: usage >= HARD_BLOCK_LIMIT };
 }
 
-// ---------- audit redaction (in-process; no shell, no jq, no timeout) ----------
+// ---------- destructive SQL to database servers ----------
 
-const REDACTED = '[REDACTED]';
-const UNSANITIZED_PLACEHOLDER = '[unsanitized-dropped]';
-const MAX_AUDIT_STRING = 1024;
-const MAX_AUDIT_DEPTH = 32;
-const SECRET_KEY_RE = /authorization|x-api-key|token|secret|password|api[-_]?key|bearer/i;
-const SECRET_VALUE_RES = [
-  /^Bearer\s+[A-Za-z0-9._~+/=-]{20,}/,
-  /AKIA[0-9A-Z]{16}|sk-[A-Za-z0-9]{32,}|sk-ant-[A-Za-z0-9_-]{40,}|ghp_[A-Za-z0-9]{36}|xox[baprs]-[A-Za-z0-9-]{10,}|AIza[0-9A-Za-z_-]{35}/,
-];
+// A server counts as a database when its name contains one of these. Matching
+// the name rather than a fixed list keeps a user-added `my_postgres` or
+// `supabase` covered without configuration.
+// Short tokens (pg, db, d1) must stand alone between separators so `dbx`,
+// `adobe` or `d10` do not count.
+const DB_SERVER_RE = /postgres|mysql|mariadb|sqlite|supabase|neon|planetscale|cockroach|mssql|sqlserver|duckdb|turso|libsql|oracle|redshift|snowflake|bigquery|database|dbhub|clickhouse|mongo|(?:^|[-_.])(?:pg|db|d1)(?:[-_.]|$)/i;
 
-function redactValue(value, depth) {
-  if (typeof value === 'string') {
-    // Secrets first, length second: truncating first would keep a credential
-    // that happens to sit in the first kilobyte of a long string.
-    if (SECRET_VALUE_RES.some(re => re.test(value))) return REDACTED;
-    return value.length > MAX_AUDIT_STRING ? value.slice(0, MAX_AUDIT_STRING - 3) + '...' : value;
-  }
-  if (!value || typeof value !== 'object') return value;
-  if (depth >= MAX_AUDIT_DEPTH) return '[TRUNCATED]';
-  if (Array.isArray(value)) return value.map(v => redactValue(v, depth + 1));
-  const out = {};
-  for (const [key, v] of Object.entries(value)) {
-    out[key] = SECRET_KEY_RE.test(key) ? REDACTED : redactValue(v, depth + 1);
+function isDbServer(server) {
+  return DB_SERVER_RE.test(String(server || ''));
+}
+
+// Every string anywhere in the tool arguments — the SQL may sit under `sql`,
+// `query`, `statement` or deeper, depending on the server. `overflow` is set
+// when the payload nests deeper than the scan reaches: the caller fails closed
+// on it, because an unread string is an unchecked statement.
+function collectStrings(value, out = { strings: [], overflow: false }, depth = 0) {
+  if (typeof value === 'string') out.strings.push(value);
+  else if (value && typeof value === 'object') {
+    if (depth >= MAX_AUDIT_DEPTH) out.overflow = true;
+    else for (const v of Object.values(value)) collectStrings(v, out, depth + 1);
   }
   return out;
 }
 
-// Tool arguments → what may be written to the audit log. Never returns the
-// input it could not understand: the fallback is a placeholder, because an
-// audit log holding one clear-text credential is worse than one missing a row's
-// arguments.
-function sanitizeForAudit(toolInput) {
-  try {
-    if (toolInput === undefined || toolInput === null) return {};
-    const value = typeof toolInput === 'string' ? JSON.parse(toolInput) : toolInput;
-    if (!value || typeof value !== 'object') return { _raw: UNSANITIZED_PLACEHOLDER };
-    return redactValue(value, 0);
-  } catch {
-    return { _raw: UNSANITIZED_PLACEHOLDER };
+// A literal right after one of these is SQL that the server will run.
+const EXEC_CONTEXT_RE = /\b(?:EXEC(?:UTE)?(?:\s+IMMEDIATE)?|sp_executesql)\s*\(?\s*N?$/i;
+const MAX_SQL_NESTING = 8;
+
+// One left-to-right pass over SQL text, so comments and quotes are seen in the
+// order the server sees them: a `--` inside a string is not a comment, and a
+// quote inside a comment opens no string. Returns the text with every comment
+// blanked and every literal reduced to an empty `''`, plus the bodies that are
+// themselves code — dollar-quoted bodies ($$…$$, $tag$…$tag$, the bodies of DO
+// blocks and functions) and string literals passed to EXECUTE / EXEC.
+// Backslash is NOT an escape: where a dialect does treat it as one, reading it
+// as a plain character only ever ends the literal earlier, which exposes more
+// text to the check, never less.
+function lexSql(text) {
+  let code = '';
+  const bodies = [];
+  let i = 0;
+  const n = text.length;
+  while (i < n) {
+    const c = text[i];
+    const next = text[i + 1];
+    if (c === '-' && next === '-') {
+      const end = text.indexOf('\n', i);
+      i = end < 0 ? n : end;
+      code += ' ';
+    } else if (c === '/' && next === '*') {
+      const end = text.indexOf('*/', i + 2);
+      i = end < 0 ? n : end + 2;
+      code += ' ';
+    } else if (c === '\'' || c === '"' || c === '`') {
+      let j = i + 1;
+      let body = '';
+      for (;;) {
+        if (j >= n) { j = -1; break; }
+        if (text[j] === c) {
+          if (text[j + 1] === c) { body += c; j += 2; continue; }
+          break;
+        }
+        body += text[j++];
+      }
+      if (j < 0) { code += c; i++; continue; } // unterminated: read on as code
+      if (c === '\'' && EXEC_CONTEXT_RE.test(code)) bodies.push(body);
+      code += c + c;
+      i = j + 1;
+    } else if (c === '$' && !/[A-Za-z0-9_$]/.test(text[i - 1] || '')) {
+      const tag = /^\$([A-Za-z_][A-Za-z0-9_]*)?\$/.exec(text.slice(i));
+      const end = tag ? text.indexOf(tag[0], i + tag[0].length) : -1;
+      if (end < 0) { code += c; i++; continue; }
+      bodies.push(text.slice(i + tag[0].length, end));
+      code += '\'\'';
+      i = end + tag[0].length;
+    } else {
+      code += c;
+      i++;
+    }
   }
+  return { code, bodies };
+}
+
+// Parenthesised sub-expressions collapsed to `()`, so a WHERE inside a
+// subquery or RETURNING (…) cannot stand in for the DELETE's own WHERE.
+function collapseParens(s) {
+  let prev;
+  do { prev = s; s = s.replace(/\([^()]*\)/g, '()'); } while (s !== prev);
+  return s;
+}
+
+// One statement (comments and literals already removed) → destructive?
+// DELETE counts with or without FROM (`DELETE users` is valid MySQL / SQL
+// Server) when it starts the statement or follows a CTE's `)`; elsewhere
+// (`ON DELETE CASCADE`, `GRANT DELETE`) only `DELETE FROM` does.
+function isDestructiveStatement(stmt) {
+  if (/^DROP\s/i.test(stmt) || /^TRUNCATE\s/i.test(stmt)) return true;
+  if (/^ALTER\s[\s\S]*\bDROP\b/i.test(stmt)) return true;
+  const flat = collapseParens(stmt);
+  const del = /\bDELETE\s+FROM\b/i.exec(flat) || /(?:^|\)\s*)DELETE\s/i.exec(flat);
+  return !!del && !/\bWHERE\b/i.test(flat.slice(del.index));
+}
+
+function findInSql(text, nesting) {
+  if (nesting > MAX_SQL_NESTING) return '[SQL nested too deeply to check]';
+  const { code, bodies } = lexSql(text);
+  // Block keywords also start a statement: `BEGIN DROP TABLE t; END` in a
+  // DO / function / MySQL trigger body, `IF … THEN DELETE …`.
+  for (const raw of code.split(/;|\b(?:BEGIN|THEN|ELSE|LOOP)\b/i)) {
+    const stmt = raw.replace(/\s+/g, ' ').trim();
+    if (stmt && isDestructiveStatement(stmt)) return stmt;
+  }
+  for (const body of bodies) {
+    const hit = findInSql(body, nesting + 1);
+    if (hit) return hit;
+  }
+  return null;
+}
+
+// The first destructive statement in the arguments, or null. Covers exactly:
+// DROP …, TRUNCATE …, ALTER … DROP …, DELETE [FROM] … with no top-level WHERE
+// after it — in the text itself, in dollar-quoted bodies and in literals handed
+// to EXECUTE. A payload too deeply nested to read is reported as a hit.
+function findDestructiveSql(toolInput) {
+  const { strings, overflow } = collectStrings(toolInput);
+  if (overflow) return `[tool arguments nested deeper than ${MAX_AUDIT_DEPTH} levels — not checked]`;
+  for (const text of strings) {
+    const hit = findInSql(text, 0);
+    if (hit) return hit;
+  }
+  return null;
 }
 
 // ---------- IO-bound helpers ----------
@@ -263,6 +363,7 @@ function saveSessionCounters(sessionId, counters, now) {
 // ---------- audit appender ----------
 
 function appendAudit(agentName, parsed, toolInput, extra) {
+  require('./lib/gate-ledger.cjs').recordGateHit('mcp-call-gate', extra.blocked && extra.reason, { agent: agentName, mcp: parsed.server, method: parsed.method, input: toolInput });
   if (process.env.ARCHON_MCP_AUDIT_DISABLED === 'true') return;
 
   const entry = {
@@ -330,6 +431,22 @@ function main() {
     safeExit(2);
   }
 
+  // Destructive SQL to a database server — before the rate limit, so a refused
+  // call is not counted.
+  if (isDbServer(parsed.server) && process.env.ARCHON_DB_ALLOW_DESTRUCTIVE !== '1') {
+    const stmt = findDestructiveSql(toolInput);
+    if (stmt) {
+      appendAudit(agentName, parsed, toolInput, { blocked: true, reason: 'destructive_op_blocked' });
+      process.stderr.write(
+        `[mcp-call-gate] BLOCKED: destructive SQL to database MCP "${parsed.server}"\n` +
+        `  statement: ${stmt.slice(0, 200)}\n` +
+        `  DROP / TRUNCATE / ALTER … DROP / DELETE without WHERE are refused.\n` +
+        `  If you really mean it, re-run with ARCHON_DB_ALLOW_DESTRUCTIVE=1 in the environment.\n`
+      );
+      safeExit(2);
+    }
+  }
+
   // Rate limit check — only for servers the plugin configures a limit for.
   const limits = getRateLimits(parsed.server);
   if (limits) {
@@ -376,7 +493,8 @@ module.exports = {
   pickRateLimits,
   planCall,
   sanitizeForAudit,
+  isDbServer,
+  findDestructiveSql,
   UNSANITIZED_PLACEHOLDER,
   SESSION_WINDOW_MS,
-  DEFAULT_LIMITS,
 };

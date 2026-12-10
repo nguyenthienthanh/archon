@@ -10,6 +10,8 @@ Scorecard to fill in after a change is written and before it is pushed or a PR i
 
 Run everything from the repo root. No command here installs packages, deploys, or calls a paid or remote service.
 
+This file is also the item source for the `/run` Sprint Contract rubric (`archon-os/scripts/quality/rubric.cjs`): each BLOCK row whose check is one backticked command and whose "Pass when" starts with `exit 0` / `all exit 0` becomes a command item with provenance `qc-rubric:<ID>`. Keep that shape when editing such a row; `archon-os/scripts/__tests__/rubric.test.cjs` fails if B1 or G1 stop parsing.
+
 ## How to score
 - Each row is PASS / FAIL / N/A. N/A needs a one-line reason, otherwise it counts as FAIL.
 - **BLOCK** rows: one FAIL means do not push. No trade-offs.

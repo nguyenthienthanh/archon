@@ -115,11 +115,26 @@
  *   - a dispatcher-level crash falls back to spawning, but only if no hook has
  *     run yet — re-running hooks would repeat their side effects;
  *   - an unref'd watchdog (ARCHON_DISPATCH_TIMEOUT_MS, default 5000) force-exits if
- *     a hook leaks a live handle, so a leak cannot wedge the user's tool call.
+ *     a hook leaks a live handle, so a leak cannot wedge the user's tool call;
+ *   - a second one (lib/safe-stdin.cjs installHookWatchdog) exits 0 when the
+ *     process that started us dies, or at ARCHON_HOOK_DEADLINE_MS;
+ *   - stdin is read once, capped at 1 MB (ARCHON_HOOK_INPUT_MAX_BYTES): over
+ *     it, the chain exits 0 silently — unless it holds an enabled fail-closed
+ *     gate ("failClosed" in hook-profiles.json), in which case the call is
+ *     blocked (exit 2, reason on stderr): a gate that could not read the input
+ *     never waves it through.
+ *
+ * WHICH HOOKS RUN
+ * ---------------
+ * Every spec is checked against lib/hook-flags.cjs before anything else:
+ * ARCHON_HOOK_PROFILE (minimal | standard | strict, table in
+ * hooks/hook-profiles.json) and ARCHON_DISABLED_HOOKS. The id is the spec name
+ * (`:learning` → `learning`). Hooks hooks.json launches on their own go through
+ * lib/run-hook.cjs, which asks the same function.
  *
  * USAGE (from hooks.json)
  *   node dispatch.cjs scout-block pre-flight-validate 'commit-attribution+@Bash'
- *   node dispatch.cjs '>tool-call-tracer+CLAUDE_HOOK_PHASE=pre' auto-learn
+ *   node dispatch.cjs '>tool-call-tracer+CLAUDE_HOOK_PHASE=pre' scope-drift
  */
 
 "use strict";
@@ -129,8 +144,12 @@ require("./lib/env-compat.cjs");
 
 const fs = require("node:fs");
 const path = require("node:path");
-const Module = require("node:module");
 const { spawn, spawnSync } = require("node:child_process");
+const { loadAsMain } = require("./lib/run-hook.cjs");
+const { isHookEnabled, hookIdOf } = require("./lib/hook-flags.cjs");
+// safe-stdin is required for real here, before seedStdin swaps the cached copy
+// the hooks see. Nothing that captures it (hook-runtime) may load before that.
+const { readFdBounded, exitOversized, installHookWatchdog } = require("./lib/safe-stdin.cjs");
 const { AsyncLocalStorage } = require("node:async_hooks");
 
 // Captured before anything patches process.exit.
@@ -201,6 +220,8 @@ const GUARDS = {
 
 /** Should this spec run for this payload? */
 function applies(spec, payload) {
+  // Profile / disable list first: it is the cheapest test and the user's word.
+  if (!isHookEnabled(hookIdOf(spec.name))) return false;
   if (!spec.builtin && !fs.existsSync(spec.file)) return false;
   if (spec.builtin && !BUILTINS[spec.builtin]) return false;
   if (!matcherSelects(spec.matcher, payload.tool_name)) return false;
@@ -250,15 +271,16 @@ function reflectionQueueEnabled() {
 }
 
 /**
- * The learning modules, resolved lazily so a require() failure in one cannot
- * take the others down. Each entry is a `(input) => Promise|void` that
- * self-filters by tool.
+ * The PostToolUse learning modules, resolved lazily so a require() failure in
+ * one cannot take the others down. Each entry is a `(input) => Promise|void`
+ * that self-filters by tool.
+ *
+ * Lessons from the user are no longer learned per tool call: hooks/instincts.cjs
+ * reads the transcript once, at SessionEnd (it replaced feedback-capture and
+ * smart-learn, which used to be the first two entries here).
  */
 function learningRunners() {
-  const runners = [
-    { name: "feedback-capture", run: (input) => require("./feedback-capture.cjs").run(input) },
-    { name: "smart-learn", run: (input) => require("./smart-learn.cjs").run(input) },
-  ];
+  const runners = [];
   // KG-2.3: opt-in only. Off by default; appended (never inserted) when
   // ARCHON_REFLECTION_QUEUE is enabled. reflection-queue never throws.
   if (reflectionQueueEnabled()) {
@@ -281,11 +303,8 @@ function learningRunners() {
 /**
  * PostToolUse learning: hand the SAME parsed payload to each learning module's
  * run(), one after the other, each isolated. (This was learning-dispatch.cjs, a
- * second dispatcher with a process of its own.)
- *
- * Why the raw payload rather than each module's own main(): feedback-capture
- * reads data.source / data.is_assistant to tell an AI write from a user
- * correction, and hook-runtime's input whitelist drops both.
+ * second dispatcher with a process of its own.) Runners get the raw payload,
+ * not hook-runtime's whitelisted copy, so a runner can read any field.
  *
  * Never throws. Resolves to the names of the runners that failed.
  */
@@ -341,6 +360,9 @@ function seedStdin(raw) {
   const patched = {
     ...real,
     readStdinSafely: () => raw,
+    // hook-runtime reads fd 0 through this; it was drained once, already capped.
+    readFdBounded: (fd, ...rest) =>
+      fd === 0 ? { text: raw, oversized: false } : real.readFdBounded(fd, ...rest),
     readPromptFromStdin: () => {
       if (!raw) return process.env.CLAUDE_USER_PROMPT || "";
       const data = real.parseStdinJson(raw);
@@ -389,19 +411,7 @@ function parsePayload(raw) {
 
 /** Load one script with its require.main guard satisfied and its own argv. */
 function loadHook(spec) {
-  const m = new Module(spec.file, null);
-  m.filename = spec.file;
-  m.paths = Module._nodeModulePaths(path.dirname(spec.file));
-  const savedMain = process.mainModule;
-  const savedArgv = process.argv;
-  process.mainModule = m;
-  process.argv = [savedArgv[0], spec.file, ...spec.argv];
-  try {
-    m.load(spec.file);
-  } finally {
-    process.mainModule = savedMain;
-    process.argv = savedArgv;
-  }
+  loadAsMain(spec.file, spec.argv);
 }
 
 /**
@@ -685,11 +695,27 @@ function main() {
   const specs = process.argv.slice(2).filter(Boolean).map(parseSpec);
   if (specs.length === 0) REAL_EXIT(0);
 
+  // Exits 0 (for real, past any interceptor) once the parent is gone or the
+  // hard deadline passes. Distinct from TIMEOUT_MS below, which bounds the
+  // drain after the chain has run.
+  installHookWatchdog({ exit: REAL_EXIT });
+
   let raw = "";
   try {
     const st = fs.fstatSync(0);
-    if (st.isFIFO() || st.isFile() || st.isSocket())
-      raw = fs.readFileSync(0, "utf-8");
+    if (st.isFIFO() || st.isFile() || st.isSocket()) {
+      const read = readFdBounded(0);
+      // Over the cap: the whole chain ends here — quietly (debug log only),
+      // unless a fail-closed gate is in the chain, which refuses the call.
+      if (read.oversized) {
+        const { isFailClosed, isHookEnabled, hookIdOf } = require("./lib/hook-flags.cjs");
+        exitOversized(REAL_EXIT, specs.some((s) => {
+          const id = hookIdOf(s.name);
+          return s.file && isFailClosed(id) && isHookEnabled(id);
+        }));
+      }
+      raw = read.text;
+    }
   } catch {
     raw = "";
   }

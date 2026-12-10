@@ -13,9 +13,10 @@ Runs `/run` requests sized **standard**, **deep** or **project** (`commands/run.
 ## Load only the flow you run
 
 ```toon
-flows[4]{when,read}:
+flows[5]{when,read}:
   "standard — one agent inline, steps chosen by intent",flows/standard.md
   "deep — 5-phase TDD with gates (also fasttrack:)",flows/deep.md
+  "rubric — the Sprint Contract file; deep.md says when to load it",flows/rubric.md
   "status · resume · progress · rollback · handoff · feature link · project handoff · ticket context",operations.md
   "project — Step 0 below, then /archon-os:plan",operations.md § Project handoff
 ```

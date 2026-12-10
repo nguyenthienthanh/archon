@@ -78,7 +78,6 @@ describe('hook subprocess calls are bounded', () => {
     ['playwright-reaper.cjs', 'ps -Ao'],
     ['compact-handoff.cjs', 'git diff --name-only HEAD'],
     ['post-execute-conflict-rescan.cjs', 'git diff --name-only'],
-    ['workflow-edit-learn.cjs', 'git'],
     ['lint-autofix.cjs', 'which'],
     ['lib/project-cache.cjs', 'rev-parse'],
   ];
@@ -98,7 +97,6 @@ describe('hook subprocess calls are bounded', () => {
     'playwright-reaper.cjs',
     'compact-handoff.cjs',
     'post-execute-conflict-rescan.cjs',
-    'workflow-edit-learn.cjs',
   ];
 
   it.each(LARGE_OUTPUT_FILES)('%s raises maxBuffer for large output', (relFile) => {

@@ -53,7 +53,13 @@ A chain member is a **spec**: `[>]name[+item,item,…]`
 `lib/safe-stdin.cjs` (or `lib/hook-runtime.cjs`). Each hook still fails alone
 (one throwing or exiting never stops the next) and keeps its own
 `ARCHON_*_DISABLED` switch. `ARCHON_DISPATCH_DISABLED=1` falls back to one
-process per script.
+process per script. A new hook also needs a row in `hook-profiles.json`
+(profiles + one-line reason); the profile and disable switches are documented in
+[Environment Variables](#-environment-variables-available-in-hooks).
+
+A hook that must stay its own `hooks.json` command is launched as
+`node ".../hooks/lib/run-hook.cjs" ".../hooks/<name>.cjs" [args]`, never
+`node .../<name>.cjs` directly, so the profile gate and the watchdog apply.
 
 **One stdout per chain.** Hooks in a chain share a stdout, and Claude Code
 needs it to be either plain text or ONE JSON object. The dispatcher collects
@@ -155,32 +161,30 @@ Session startup. Type: single-repo | PM: pnpm | Framework: nextjs | Suggested: 2
 
 ---
 
-### 0c. SessionStart - Workflow Edit Detection (NEW in 1.16.0)
-**When:** Once per session (after environment injection)
+### 0c. SessionEnd - Instincts (replaces auto-learn, smart-learn, workflow-edit-learn, feedback-capture)
+**When:** Once, when the session ends — not on every prompt or tool call.
 
 **Actions:**
-- ✅ Scan workflow MD files for user edits
-- ✅ Detect changes made outside of Claude sessions
-- ✅ Extract patterns from user modifications
-- ✅ Record learnings automatically
+- Reads the user prompts added to the session transcript since the last pass
+  (a byte cursor, so a resumed session never counts a correction twice)
+- Turns each reusable correction ("don't add so many comments", "never use
+  emojis") into one sighting of an instinct; task-specific feedback is skipped
+- Prunes instincts past their TTL; promotes an instinct that several projects
+  hold with high confidence to the global store
+- First run in a project: imports what the retired hooks had cached, once
 
-**Monitored Paths:**
-- `.claude/cache/run-state.json`
-- `.claude/logs/runs/*.md`
-- `docs/workflow/*.md`
-- Any `phase-*.md`, `plan.md`, `spec.md`, `requirements.md`
+**Store:** `<project>/.claude/instincts/<id>.json` (project) and
+`~/.claude/instincts/<id>.json` (global) — one plain-JSON lesson per file.
+Every limit (confidence range and step, TTL, promotion thresholds, load cap)
+is a constant at the top of `hooks/lib/instincts.cjs` — the only place it is written.
 
-**What It Learns:**
-- User preferences for formatting (headers, bullet points)
-- Verbosity preferences (content added/removed)
-- Documentation style preferences
+**Loaded by:** `session-start.cjs` — the most relevant instincts, capped in count and characters.
 
-**Example:**
-```
-🧠 Workflow Edit: Detected 2 pattern(s) from user edits to plan.md
-```
+**See / edit:** `/archon learn instincts` (`scripts/learn/instincts.cjs`).
 
-**Script:** `hooks/workflow-edit-learn.cjs`
+**Disable:** `ARCHON_LEARNING_DISABLED=true`.
+
+**Script:** `hooks/instincts.cjs` · logic `hooks/lib/instincts.cjs` + `hooks/lib/correction-detector.cjs`
 
 ---
 
@@ -301,7 +305,8 @@ Hook: ⚠️ Blocked: Potentially destructive command detected
 ---
 
 ### 3. PreToolUse - Project Context Reminder
-**When:** Before Write or Edit tool execution
+**When:** Before Write or Edit tool execution — **only under `ARCHON_HOOK_PROFILE=strict`**
+(it repeats on every edit, so it is opt-in)
 
 **Actions:**
 - ✅ Check if project context exists (`.claude/project-contexts/*/project-config.yaml`)
@@ -377,6 +382,9 @@ git update-ref -d <ref>                             # discard
 
 **Actions:**
 - ✅ Per-agent allowlist from agent frontmatter `mcp_servers:` (not declared ⇒ all allowed) — violation exits 2
+- ✅ Destructive SQL (`DROP …`, `TRUNCATE …`, `ALTER … DROP …`, `DELETE FROM …` without `WHERE`) sent to a
+  server whose name looks like a database (postgres, mysql, sqlite, supabase, …) exits 2 and is audited
+  as `destructive_op_blocked`. `ARCHON_DB_ALLOW_DESTRUCTIVE=1` lets it through
 - ✅ Rate limit **only** for servers named in `plugin.json#mcp_rate_limits`; other MCP servers (your own,
   other plugins') are never counted or blocked. Soft warning at 80%, block (exit 2) at 100%
 - ✅ Counters are per session (stdin `session_id`) in `.claude/logs/.mcp-rate-counter.json`
@@ -546,8 +554,17 @@ Hook: ✅ Auto-test (vitest): Tests: 23 passed | Duration: 1.2s
 **Actions:**
 - ✅ Estimate cumulative token usage per session
 - ✅ Track tool calls and file sizes
-- ✅ Warn at 50%, 70%, 85% of 200K context limit
+- ✅ Warn at 50%, 70%, 85% of 200K context limit (`ARCHON_TOKEN_BUDGET`)
+- ✅ Warn when the same call (tool + normalized input; `description` and
+  whitespace ignored) repeats 5 times in a row — once per call per session
+- ✅ Warn when the session has modified more than 20 distinct files (Write /
+  Edit / MultiEdit / NotebookEdit) — once per session
 - ✅ Persist tracking across tool calls via cache file
+
+Warnings reach the model as `hookSpecificOutput.additionalContext`; with
+nothing to report the hook prints nothing. **No cost (USD) milestones:** no hook
+payload carries cost or real token usage, so the token milestones above (a
+per-tool estimate) stand in for them.
 
 **Thresholds:**
 | Usage | Level | Action |
@@ -558,8 +575,8 @@ Hook: ✅ Auto-test (vitest): Tests: 23 passed | Duration: 1.2s
 
 **Example:**
 ```
-Hook: 🟠 Token usage: ~145K / 200K (72%) [HIGH]
-      Consider /compact with focus instructions
+🟠 Approx token usage: ~145K / 200K (~72%, heuristic) [HIGH] Consider /compact with focus instructions
+⚠️ Loop check: the same Bash call 5 times in a row with identical input. …
 ```
 
 **Cache:** `.claude/cache/token-tracker-<session>.jsonl` (append-only, one per session; pruned after 24h)
@@ -567,39 +584,6 @@ Hook: 🟠 Token usage: ~145K / 200K (72%) [HIGH]
 
 ---
 
-### 7f. PostToolUse - Smart Learn (NEW in 1.16.0)
-**When:** After Write, Edit, or Bash tool completes successfully
-
-**Actions:**
-- ✅ Track successful code patterns (arrow functions, const usage, async/await)
-- ✅ Detect file modification patterns by extension
-- ✅ Learn from successful bash commands
-- ✅ Auto-create patterns after 3+ successful operations
-
-**What It Learns (automatically, no user feedback needed):**
-- Code style patterns (arrow functions, prefer const, explicit types)
-- Framework patterns (React hooks, async/await)
-- Successful command patterns
-
-**Pattern Detection:**
-| Language | Patterns Detected |
-|----------|-------------------|
-| TypeScript/JS | arrow_functions, prefer_const, async_await, explicit_types, react_hooks, error_handling |
-| Python | python_type_hints, python_async |
-| Bash | Command patterns, pipe usage, chaining |
-
-**Example:**
-```
-🧠 Smart Learn: Pattern detected! "prefer_const" in .ts files
-🧠 Smart Learn: Bash pattern! "npm" is frequently used
-```
-
-**Local Files:**
-- `.claude/cache/smart-learn-cache.json` - Success tracking cache
-
-**Script:** `hooks/smart-learn.cjs`
-
----
 
 ### 8. UserPromptSubmit - Prompt Reminder
 **When:** Every user prompt submission
@@ -687,43 +671,6 @@ Hook: plan-escalation: task scores 4 (≥3) on the escalation rubric —
 
 ---
 
-### 9. UserPromptSubmit - Auto-Learn (NEW in 1.11.0)
-**When:** Every user prompt submission
-
-**Actions:**
-- ✅ Detect correction patterns in user messages (e.g., "no", "wrong", "actually", "don't do that")
-- ✅ Detect approval patterns (e.g., "good", "great", "perfect")
-- ✅ Categorize feedback (code_style, testing, security, etc.)
-- ✅ **Deduplication** - Skips identical feedback within 24 hours
-- ✅ **Pattern detection** - Auto-creates learned patterns after 3+ similar corrections
-- ✅ **Local cache** - Saves to `.claude/cache/learned-patterns.md` + Supabase
-- ✅ Non-blocking - never interrupts user flow
-
-**Detection Patterns:**
-- Direct negations: "no", "nope", "wrong", "incorrect"
-- Corrections: "actually", "should be", "shouldn't", "instead of"
-- Modifications: "change that", "fix that", "don't do that", "remove that"
-- Preferences: "I prefer", "always use", "never use", "don't add"
-- Approvals: "good job", "great", "perfect", "looks good"
-
-**Example:**
-```
-User: "Don't add comments everywhere, only when needed"
-Hook: 🧠 Learning: Captured correction [code_style:minimal_comments] (1x)
-
-# After 3 similar corrections about comments:
-Hook: 🧠 Learning: Pattern detected! "code_style:minimal_comments" (3 occurrences)
-→ Auto-creates learned pattern in Supabase + local cache
-```
-
-**Local Files:**
-- `.claude/cache/auto-learn-cache.json` - Deduplication cache (24h window)
-- `.claude/cache/learned-patterns.md` - Human-readable patterns file
-
-**Script:** `hooks/auto-learn.cjs` (v2.0.0)
-**Requires:** `ARCHON_LEARNING_ENABLED=true`, `SUPABASE_URL`, `SUPABASE_SECRET_KEY`
-
----
 
 ### 9b. UserPromptSubmit - Prompt Logger (NEW in 3.1.0)
 **When:** Every user prompt submission (async)
@@ -770,7 +717,7 @@ User: "Implement JWT authentication for the API"
 ```
 
 **Script:** `hooks/subagent-init.cjs`
-**Session State:** `hooks/lib/session-state.cjs`
+**Session State:** `hooks/lib/config-utils.cjs` (`readSessionState` / `getSessionTempPath`)
 
 ---
 
@@ -807,10 +754,13 @@ User: "Implement JWT authentication for the API"
 **When:**
 - **PreCompact** (`--pre-compact`, trigger `manual` or `auto`) → always saves
 - **Stop** → saves when context usage ≥ `ARCHON_HANDOFF_THRESHOLD` (default 70). Usage comes from `.claude/cache/context-usage.json`, written by `scripts/statusline.sh` (hooks never receive `used_percentage`). Without statusline data it saves only while a run is open.
+- **Stop, token-based /compact suggestion** (ported from ECC `suggest-compact.js`) → reads the newest assistant `usage` in this session's own transcript (input + cache tokens). First at 160K tokens (80% of a 200K window), then every further 60K: saves the handoff (reason `compact-suggest`) and prints a `systemMessage` asking the user to `/compact` at the next logical boundary. `ARCHON_COMPACT_SUGGEST_TOKENS` (0 = off), `ARCHON_COMPACT_SUGGEST_INTERVAL`. State: `.claude/cache/compact-suggest.json`, keyed by session.
 
-**Saves** `.claude/handoffs/<name>.{json,md}`, one per session. `<name>` is the slug of the session title (`/rename` → ai title → `session-<id8>`); a same-title clash with another session gets `-<id8>`. Content: newest open run from `.claude/logs/runs/*/run-state.json` (legacy `workflow-state.json` fallback, code projects only), the project's plan (`plans/active.json` resolved from the project root + plan docs such as `ROADMAP.md`, `*_PLAN.md`, `docs/*plan*`), last 3 user prompts from `transcript_path`, `git diff --name-only HEAD`, context usage. Non-code projects (no `.git`, no manifest) never get run/plan logs. Pruned after 14 days. Silent, non-blocking.
+**Bound to the worktree:** each handoff records `worktree` (real path of the project root). One recorded in another worktree or project is never resumed, listed or shown.
 
-**CLI:** `--save [--note <text>]` (manual `handoff`), `--show <name>`, `--list`.
+**Saves** `.claude/handoffs/<name>.{json,md}`, one per session. `<name>` is the slug of the session title (`/rename` → ai title → `session-<id8>`); a same-title clash with another session gets `-<id8>`. Content: newest open run from `.claude/logs/runs/*/run-state.json` (legacy `workflow-state.json` fallback, code projects only), the project's plan (`plans/active.json` resolved from the project root + plan docs such as `ROADMAP.md`, `*_PLAN.md`, `docs/*plan*`), last 3 user prompts from `transcript_path`, `git diff --name-only HEAD`, context usage, **Tried and failed** (`--tried-failed` notes + tool calls whose result was an error, last 8) and **Not tried yet** (`--not-tried`). Both sections always render; an auto save keeps a manual handoff's notes. Non-code projects (no `.git`, no manifest) never get run/plan logs. Pruned after 14 days. Silent, non-blocking.
+
+**CLI:** `--save [--note <text>] [--tried-failed <text>]… [--not-tried <text>]…` (manual `handoff`), `--show <name>`, `--list`.
 
 **Script:** `hooks/compact-handoff.cjs`
 
@@ -838,22 +788,12 @@ Pre-compact: Workflow state saved for compact handoff
 
 ---
 
-### 12. PostToolUse - Feedback Capture
-**When:** User provides corrections or feedback
-
-**Actions:**
-- ✅ Detect user corrections (e.g., "no, that's wrong", "actually...")
-- ✅ Capture approval/rejection reasons at gates
-- ✅ Send feedback to Supabase for learning
-- ✅ Feed the self-improve skill's Analyze loop
-
-**Script:** `hooks/feedback-capture.cjs`
-**Requires:** `ARCHON_LEARNING_ENABLED=true`, `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`
-
----
-
 ### 14. Learning System Library (Updated in 1.16.0)
 **Location:** `hooks/lib/learning.cjs`
+
+Workflow events and session metrics (`lib/record-workflow-event.cjs`,
+`session-metrics.cjs`). Lessons learned from the user's corrections are NOT
+here any more: they live in the instinct store (section 0c).
 
 **Provides:**
 - ✅ **Dual-mode storage** - Supabase OR local files
@@ -964,6 +904,29 @@ Executes bash command, uses exit code:
 
 ## 📚 Environment Variables Available in Hooks
 
+### Which hooks run, and how long they may live
+
+The one place these switches are documented. They apply to every hook,
+whether it runs inside a `dispatch.cjs` chain or is launched on its own through
+`lib/run-hook.cjs` (both ask `lib/hook-flags.cjs`).
+
+| Variable | Default | Effect |
+|---|---|---|
+| `ARCHON_HOOK_PROFILE` | `standard` | `minimal` · `standard` · `strict`. Which profiles each hook runs under, and why, is the table in [`hook-profiles.json`](hook-profiles.json). `minimal` keeps the gates that block or warn on unsafe actions (scout-block, pre-flight-validate, research-write-guard, security-critical-warn, security-scan, mcp-call-gate, task-completed) and compaction state (compact-handoff, post-compact). `standard` is everything that ran by default before profiles existed, minus the per-edit `/project init` nag. `strict` adds that nag (`project-context-reminder`). Unknown values mean `standard`. |
+| `ARCHON_DISABLED_HOOKS` | — | Comma-separated hook ids to switch off whatever the profile (`prompt-logger,auto-test-runner`). An id is the script name without `.cjs`; dispatch built-ins drop the `:` (`learning`). Disabling a fail-closed gate (`"failClosed": true` in `hook-profiles.json`) prints one stderr line per hook invocation: `[archon] security gate "<id>" is disabled by ARCHON_DISABLED_HOOKS …`. |
+| `ARCHON_PREFLIGHT_DISABLED` | — | `true` turns off `pre-flight-validate` for the session (not recommended: secret-leak and path checks go too). Path policy: under `$HOME`, **writes** are refused to credential stores and persistence points (`HOME_PROTECTED`: shell profiles, `~/.claude/settings*.json`, `~/.claude/hooks`, launch agents, `.secrets`, `.ssh`, …); **reads** only to credential stores (`HOME_READ_PROTECTED`), so `~/.zshrc` and `~/.claude/settings.json` stay readable. Editing user-level settings is therefore blocked on purpose; for an intended edit use the single-use `/archon-os:preflight bypass <reason>` ([`commands/preflight.md`](../commands/preflight.md)) rather than this switch. Both lists live in `scripts/preflight/check-path-safety.sh` and `hooks/lib/preflight-checks.cjs` (drift-tested). |
+| `ARCHON_HOOK_INPUT_MAX_BYTES` | `1048576` | Stdin cap. A larger payload (a Write of a big file) makes the hook — or the whole chain — exit 0 without output; with `HOOK_LOG_LEVEL=debug` one `stdin_oversized` record goes to stderr. Exception: when a fail-closed gate (`"failClosed": true` in `hook-profiles.json`: scout-block, pre-flight-validate, research-write-guard, mcp-call-gate) is enabled in the chain, the call is **blocked** (exit 2, reason on stderr) — a gate that could not read the input never waves it through. |
+| `ARCHON_HOOK_DEADLINE_MS` | `600000` | Hard deadline after which a hook process exits 0. Independently, a hook process exits within ~2 s once the process that started it (Claude Code) is gone. |
+| `ARCHON_DISPATCH_TIMEOUT_MS` | `5000` | How long a chain may keep draining async work after its hooks ran. |
+| `ARCHON_DISPATCH_DISABLED` | — | `1` = one process per chain member (fallback; profiles still apply). |
+| `HOOK_LOG_LEVEL` | `info` | `debug` shows the quiet exits above (oversized stdin, watchdog). |
+
+Each hook also keeps its own `ARCHON_<NAME>_DISABLED`-style switch, listed in
+its section above. `scripts/ci/validate-hook-profiles.cjs` fails when a hook in
+`hooks.json` has no row in `hook-profiles.json`, or a row names no hook.
+
+### Provided by Claude Code
+
 Claude Code provides these environment variables to hooks:
 
 - `$CLAUDE_TOOL_INPUT` - Input to the tool being called
@@ -1005,10 +968,9 @@ Response to User
 ## Hook Summary Table
 
 ```toon
-hooks[31]{event,name,purpose}:
-  SessionStart,Environment Injection,Auto-detect project and inject env vars
+hooks[28]{event,name,purpose}:
+  SessionStart,Environment Injection,Auto-detect project and inject env vars (+ load learned instincts)
   SessionStart,Firebase Cleanup,Clean up firebase-debug.log if not configured
-  SessionStart,Workflow Edit Detection,Detect user edits to workflow files
   SessionStart,Compact Resume,Restore workflow context after compact
   PreToolUse,Scout Block,Block scanning of node_modules/dist/vendor
   PreToolUse,Commit Attribution,Warn if git commit missing Co-Authored-By
@@ -1023,12 +985,9 @@ hooks[31]{event,name,purpose}:
   PostToolUse,Design Conformance,Flag hardcoded colors/spacing + mixed UI libs + unguarded motion
   PostToolUse,Auto Test Runner,Auto-run tests during TDD phases
   PostToolUse,Token Tracker,Estimate and warn on token usage thresholds
-  PostToolUse,Feedback Capture,Capture file edit corrections
-  PostToolUse,Smart Learn,Auto-learn from successful operations
   UserPromptSubmit,Prompt Reminder,TDD/security/approval reminders
   UserPromptSubmit,Scope Drift Detection,Warn when conversation scope diverges
   UserPromptSubmit,Plan Escalation Check,Nudge to /archon-os:plan when scope weight ≥ 3 and no plan tree
-  UserPromptSubmit,Auto-Learn,Auto-detect corrections in messages
   UserPromptSubmit,Prompt Logger,Log prompts with metadata for usage analysis
   SubagentStart,Context Injection,Auto-inject workflow context to subagents
   TeammateIdle,Idle Teammate Handler,Assign work to idle teammates (Agent Teams)
@@ -1037,6 +996,7 @@ hooks[31]{event,name,purpose}:
   Stop,Compact Handoff + Metrics,Auto-save workflow state + session metrics
   Stop,Context Auto-Refresh,Regenerate stale project-context snapshot (debounced; FEAT-008)
   PreCompact,Pre-Compact State Save,Save workflow state before auto-compact
+  SessionEnd,Instincts,Learn lessons from this session's corrections into the instinct store
 ```
 
 ---
@@ -1063,6 +1023,38 @@ hooks[31]{event,name,purpose}:
 | `task-completed.cjs` | Yes | -- | Yes | Rejects incomplete tasks (Agent Teams) |
 | `teammate-idle.cjs` | Yes | -- | Yes | Keeps alive with work assignment |
 | All other hooks | Yes | -- | -- | Non-blocking, success-only |
+
+---
+
+## Measuring the blocking gates (gate-bench + gate-hit ledger)
+
+A gate that blocks the wrong call costs a turn every time it fires. Two cheap
+measurements, no model calls:
+
+```bash
+node archon-os/scripts/perf/gate-bench.cjs                    # every gate on the labelled corpus
+node archon-os/scripts/perf/gate-bench.cjs --gate pre-flight  # one gate
+node archon-os/scripts/perf/gate-bench.cjs --update-baseline  # record an accepted change
+node archon-os/scripts/perf/gate-bench.cjs --ledger           # what the gates did in real use
+node archon-os/scripts/perf/gate-bench.cjs --debate           # independent-verifier round-2 flip rate
+```
+
+- **Corpus** — `scripts/gate-corpus/<gate>.json`: hook payloads labelled
+  `should_block` / `should_allow` with a one-line reason. The file list IS the
+  gate list. Each case runs through the real hook process in a throwaway
+  project; blocked = exit 2. Output per gate: TP/FP/TN/FN, precision, recall,
+  FP rate, mean latency net of node start-up.
+- **Baseline** — `scripts/perf/gate-bench.baseline.json` lists the cases each
+  gate currently gets wrong. The bench exits 1 on any other wrong case. The
+  same check runs in jest (`scripts/__tests__/gate-bench.test.cjs`).
+- **Ledger** — every gate calls `recordGateHit()` (`hooks/lib/gate-ledger.cjs`),
+  which appends `{ts, gate, reason, input_hash}` to `.claude/logs/gate-hits.jsonl`
+  on a block (a hash only, never the input). When the same gate later ALLOWS
+  the same input (a pre-flight bypass, an `.archonignore` edit, a reset rate
+  limit) an `outcome: "allow"` row is added; `--ledger` counts those inputs as
+  probable false positives. `ARCHON_GATE_LEDGER=<path>` moves the file,
+  `ARCHON_GATE_LEDGER=false` turns it off. The claim-scope gate is PostToolUse
+  and cannot be retried on the same text, so it records hits only.
 
 ---
 

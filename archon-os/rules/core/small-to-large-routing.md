@@ -47,7 +47,9 @@ cheapest tier (haiku)   →   session model (everything else)
 | Reasoning across 3+ files · multi-constraint · ambiguous root cause | keep the session model (never down-shift) |
 | Tempted to "use Opus to be safe" | the session model already IS the user's chosen ceiling — don't override |
 
-> There is intentionally **no escalation to a named model.** If the work needs more than the session model offers, that is the user's call (they relaunch with a stronger model) — not a per-agent override the plugin bakes in.
+> There is intentionally **no escalation above the session model.** If the work needs more than the session model offers, that is the user's call (they relaunch with a stronger model) — not a per-agent override the plugin bakes in.
+
+**Dispatched subagents (Agent-tool calls) — one exception, inside the ceiling:** start at `sonnet` (or the session model, if lower) and go up to the session model on the first failed attempt or when the task spans more than 5 files. The table lives in `skills/agent-detector/SKILL.md` § Model Selection. Agent frontmatter still omits `model:`.
 
 ---
 
@@ -78,7 +80,7 @@ Resolution: per-agent / per-skill frontmatter `model:` field > session model. **
 ## Anti-Patterns
 
 - **"Force Opus for complex tasks"** — names a model that goes stale; ignores the user's session choice and any newer model. *This rule exists to remove exactly this.*
-- **"Set a fixed model per agent regardless"** — breaks the session model's intent (an Opus-session user's reviewer shouldn't be pinned to Sonnet).
+- **"Set a fixed model per agent regardless"** — breaks the session model's intent. A pinned `model:` in agent frontmatter never escalates; the dispatch hint above does, on the first failure.
 - **"Always `haiku` for speed"** — loses on real work; retries cost more than the saving.
 - **"Down-shift after every minor step"** — thrash; only down-shift genuinely trivial work.
 

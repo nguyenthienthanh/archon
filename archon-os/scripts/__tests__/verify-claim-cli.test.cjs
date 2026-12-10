@@ -9,14 +9,49 @@ const { spawnSync } = require('child_process');
 
 const CLI = path.join(__dirname, '../verify-claim.cjs');
 
-const run = (args, input) => spawnSync('node', [CLI, ...args], {
-  input: input === undefined ? '' : input,
-  encoding: 'utf8',
-  env: { ...process.env, ARCHON_CLAIM_GATE: undefined },
-});
+// The detector tests run the gate in its opt-in blocking mode; the default
+// (warn-only) is covered by its own describe block below.
+// gateMode null = ARCHON_CLAIM_GATE unset (the default mode).
+const run = (args, input, gateMode = 'block') => {
+  const env = { ...process.env, ARCHON_CLAIM_GATE: gateMode };
+  if (gateMode === null) delete env.ARCHON_CLAIM_GATE;
+  return spawnSync('node', [CLI, ...args], {
+    input: input === undefined ? '' : input,
+    encoding: 'utf8',
+    env,
+  });
+};
 
 const MOTIVATING_RESULT = 'I ran `claude -p "/run"` and got Error: Reached max turns (1). '
   + 'Therefore claude -p does not accept slash commands.';
+
+// gate-bench measured a 36% false-positive rate, and the gate runs after the
+// tool, so a block prevents nothing — it only costs a turn. Default: warn.
+describe('verify-claim --hook default mode (warn-only)', () => {
+  const payload = JSON.stringify({ tool_name: 'Task', tool_response: MOTIVATING_RESULT });
+
+  it('does not block: exits 0 and hands the verdict to the model as additionalContext', () => {
+    const r = run(['--hook'], payload, null);
+    expect(r.status).toBe(0);
+    const out = JSON.parse(r.stdout);
+    expect(out.hookSpecificOutput.hookEventName).toBe('PostToolUse');
+    expect(out.hookSpecificOutput.additionalContext).toMatch(/Claim-scope/);
+    expect(out.hookSpecificOutput.additionalContext).toMatch(/max_turns_limit/);
+  });
+
+  it('prints nothing for a properly scoped claim', () => {
+    const r = run(['--hook'], JSON.stringify({
+      tool_name: 'Task',
+      tool_response: 'Ran `npx jest`: 1591 passed, 1 failed in 89 suites on this branch.',
+    }), null);
+    expect(r.status).toBe(0);
+    expect(r.stdout).toBe('');
+  });
+
+  it('ARCHON_CLAIM_GATE=block restores the blocking gate', () => {
+    expect(run(['--hook'], payload, 'block').status).toBe(2);
+  });
+});
 
 describe('verify-claim --hook (PostToolUse on Task)', () => {
   it('blocks a subagent result that generalizes from one instance', () => {

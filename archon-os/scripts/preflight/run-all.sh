@@ -90,7 +90,7 @@ case "$TOOL" in
   Read)
     if [ -n "${CLAUDE_TOOL_ARGS:-}" ]; then
       set +e
-      echo "$CLAUDE_TOOL_ARGS" | bash "$SCRIPT_DIR/check-path-safety.sh" --from-tool-args
+      echo "$CLAUDE_TOOL_ARGS" | PREFLIGHT_ACCESS=read bash "$SCRIPT_DIR/check-path-safety.sh" --from-tool-args
       aggregate $?
       set -e
     fi

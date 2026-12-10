@@ -87,13 +87,17 @@ Add `.worktrees/` to `.gitignore`.
 ### Safety
 
 ```toon
-safety[4]{rule,reason}:
+safety[3]{rule,reason}:
   Never force-delete with uncommitted changes,User may lose work
   Always offer merge/PR/keep/discard,User decides
   Auto-discard only on explicit cancel/failure,Don't assume
-  Checkpoint commits before discarding,Last chance to recover
 ```
 
-Works with `phase-checkpoint.cjs` -- checkpoints are commits on worktree branch, main never affected until explicit merge.
+`phase-checkpoint.cjs` is opt-in (`ARCHON_CHECKPOINT=true`). When on, it
+snapshots the working tree before phases 2-4 as refs under
+`refs/archon/checkpoints/` — no branch commit, HEAD and index untouched. List
+with `git for-each-ref refs/archon/checkpoints`, restore with
+`git restore --source=<ref> --worktree -- .`. The refs live in the repository
+the worktree belongs to, so removing a worktree does not remove them.
 
 ---
