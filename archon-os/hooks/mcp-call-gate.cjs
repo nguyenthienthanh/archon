@@ -13,6 +13,10 @@
  *   - Read allowlist from agent's frontmatter `mcp_servers:` field
  *     (default: all MCPs allowed — backward-compat)
  *   - Block calls to disallowed MCPs (exit 2)
+ *   - Block destructive SQL (DROP / TRUNCATE / ALTER … DROP / DELETE without
+ *     WHERE) sent to a server whose name looks like a database (postgres,
+ *     mysql, sqlite, supabase, …) — exit 2, audited as destructive_op_blocked.
+ *     ARCHON_DB_ALLOW_DESTRUCTIVE=1 lets it through.
  *   - Rate-limit ONLY servers named in plugin.json#mcp_rate_limits; any other
  *     MCP server (the user's own, another plugin's) is never counted or blocked.
  *     Warn at 80% (soft); block at 100% (hard).
@@ -30,13 +34,14 @@
  *
  * Configuration:
  *   ARCHON_MCP_AUDIT_DISABLED=true        — skip audit (still enforce allowlist + rate limits)
+ *   ARCHON_DB_ALLOW_DESTRUCTIVE=1         — let destructive SQL through to database servers
  *   ARCHON_MCP_SESSION_WINDOW_MS=3600000  — rolling window for the per-session counter reset
  *   ARCHON_MCP_AUDIT_RETENTION_DAYS=30    — pruning happens via session-start sweep, not here
  *   plugin.json#mcp_rate_limits       — the servers that are rate-limited, and their caps
  *
  * Exit codes:
  *   0 — pass (call proceeds; audit appended)
- *   2 — BLOCK (allowlist violation OR hard rate limit hit)
+ *   2 — BLOCK (allowlist violation, destructive SQL, or hard rate limit hit)
  *
  * @version 3.0.0 (configured-servers-only limits, per-session counters, in-process redaction)
  */
@@ -59,7 +64,6 @@ const AGENTS_DIR = path.join(PLUGIN_ROOT, 'agents');
 const AUDIT_FILE = resolveMcpAuditFile(findProjectRoot());
 const COUNTER_FILE = path.join(findProjectRoot(), '.claude', 'logs', '.mcp-rate-counter.json');
 
-const DEFAULT_LIMITS = { max_calls_per_minute: 30, max_calls_per_session: 200 };
 const HARD_BLOCK_LIMIT = 1.0;
 const SOFT_WARN_LIMIT = 0.8;
 // Rolling window after which the per-session counter is considered stale and
@@ -150,6 +154,49 @@ function planCall(serverCounter, limits, now) {
   };
   const { usage } = computeUsage(next, limits);
   return { next, usage, blocked: usage >= HARD_BLOCK_LIMIT };
+}
+
+// ---------- destructive SQL to database servers ----------
+
+// A server counts as a database when its name contains one of these. Matching
+// the name rather than a fixed list keeps a user-added `my_postgres` or
+// `supabase` covered without configuration.
+const DB_SERVER_RE = /postgres|mysql|mariadb|sqlite|supabase|neon|planetscale|cockroach|mssql|sqlserver|duckdb|turso|libsql|oracle|redshift|snowflake|bigquery|(?:^|[-_])pg(?:[-_]|$)/i;
+
+function isDbServer(server) {
+  return DB_SERVER_RE.test(String(server || ''));
+}
+
+// Every string anywhere in the tool arguments — the SQL may sit under `sql`,
+// `query`, `statement` or deeper, depending on the server.
+function collectStrings(value, out = [], depth = 0) {
+  if (typeof value === 'string') out.push(value);
+  else if (value && typeof value === 'object' && depth < MAX_AUDIT_DEPTH) {
+    for (const v of Object.values(value)) collectStrings(v, out, depth + 1);
+  }
+  return out;
+}
+
+// One statement → is it destructive? Comments are stripped first so a leading
+// `/* … */` or a trailing `-- WHERE …` cannot hide or fake anything.
+function isDestructiveStatement(stmt) {
+  if (/^DROP\s/i.test(stmt) || /^TRUNCATE\s/i.test(stmt)) return true;
+  if (/^ALTER\s[\s\S]*\bDROP\b/i.test(stmt)) return true;
+  const del = /\bDELETE\s+FROM\b/i.exec(stmt);
+  return !!del && !/\bWHERE\b/i.test(stmt.slice(del.index));
+}
+
+// The first destructive statement in the arguments, or null. Covers exactly:
+// DROP …, TRUNCATE …, ALTER … DROP …, DELETE FROM … with no WHERE after it.
+function findDestructiveSql(toolInput) {
+  for (const text of collectStrings(toolInput)) {
+    const clean = text.replace(/--[^\n]*/g, ' ').replace(/\/\*[\s\S]*?\*\//g, ' ');
+    for (const raw of clean.split(';')) {
+      const stmt = raw.replace(/\s+/g, ' ').trim();
+      if (stmt && isDestructiveStatement(stmt)) return stmt;
+    }
+  }
+  return null;
 }
 
 // ---------- audit redaction (in-process; no shell, no jq, no timeout) ----------
@@ -330,6 +377,22 @@ function main() {
     safeExit(2);
   }
 
+  // Destructive SQL to a database server — before the rate limit, so a refused
+  // call is not counted.
+  if (isDbServer(parsed.server) && process.env.ARCHON_DB_ALLOW_DESTRUCTIVE !== '1') {
+    const stmt = findDestructiveSql(toolInput);
+    if (stmt) {
+      appendAudit(agentName, parsed, toolInput, { blocked: true, reason: 'destructive_op_blocked' });
+      process.stderr.write(
+        `[mcp-call-gate] BLOCKED: destructive SQL to database MCP "${parsed.server}"\n` +
+        `  statement: ${stmt.slice(0, 200)}\n` +
+        `  DROP / TRUNCATE / ALTER … DROP / DELETE without WHERE are refused.\n` +
+        `  If you really mean it, re-run with ARCHON_DB_ALLOW_DESTRUCTIVE=1 in the environment.\n`
+      );
+      safeExit(2);
+    }
+  }
+
   // Rate limit check — only for servers the plugin configures a limit for.
   const limits = getRateLimits(parsed.server);
   if (limits) {
@@ -376,7 +439,8 @@ module.exports = {
   pickRateLimits,
   planCall,
   sanitizeForAudit,
+  isDbServer,
+  findDestructiveSql,
   UNSANITIZED_PLACEHOLDER,
   SESSION_WINDOW_MS,
-  DEFAULT_LIMITS,
 };

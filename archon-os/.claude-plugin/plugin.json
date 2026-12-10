@@ -57,10 +57,6 @@
     "slack": {
       "max_calls_per_minute": 20,
       "max_calls_per_session": 100
-    },
-    "default": {
-      "max_calls_per_minute": 30,
-      "max_calls_per_session": 200
     }
   }
 }

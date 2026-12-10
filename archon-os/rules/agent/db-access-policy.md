@@ -2,83 +2,88 @@
 
 **Priority:** Critical
 **Tier:** Agent (loaded only when an agent with DB MCP capability activates)
-**Applies To:** `architect`, `tdd-engineer`, any agent invoking `mcp__plugin_archon-os_postgres__*` or `mcp__*redis__*`
+**Applies To:** any agent or session calling a database MCP server (`mcp__*postgres*__*`, `mcp__*supabase*__*`, …)
 
 ---
 
 ## Core Principle
 
-**Database MCP servers are external systems with destructive blast radius.** Locked down per-agent, read-only by default, destructive ops blocked unconditionally regardless of allowlist.
+**Database MCP servers are external systems with destructive blast radius.** This
+rule states what the code enforces — `hooks/mcp-call-gate.cjs` — and, just as
+plainly, what it does not.
 
 ---
 
-## Per-agent allowlist
+## What is enforced
+
+### 1. Destructive SQL is refused (hook, exit 2)
+
+When the server name looks like a database — it contains `postgres`, `mysql`,
+`mariadb`, `sqlite`, `supabase`, `neon`, `planetscale`, `cockroach`, `mssql`,
+`sqlserver`, `duckdb`, `turso`, `libsql`, `oracle`, `redshift`, `snowflake`,
+`bigquery`, or is `pg` as its own word — every string in the call's arguments is
+checked. Comments (`-- …`, `/* … */`) are stripped, the text is split on `;`,
+and a statement is refused when it is:
 
 ```toon
-db_mcp_allowlist[8]{agent,postgres,redis}:
-  architect,allowed,allowed
-  tdd-engineer,allowed,allowed
-  frontend,denied,denied
-  mobile,denied,denied
-  security,denied,denied
-  devops,allowed (for migrations only),allowed (for cache config only)
-  scanner,denied,denied
-  any-other-agent,denied,denied
+destructive_blocked[4]{statement,why}:
+  "DROP …","irreversible structure loss (table, database, schema, index, view …)"
+  "TRUNCATE …","irreversible data loss"
+  "ALTER … DROP …","irreversible column / constraint loss"
+  "DELETE FROM … with no WHERE after it","full-table wipe"
 ```
 
-Default when agent's `mcp_servers:` frontmatter is unset = **denied** for DB MCPs (least privilege). Spec §8.8 backward-compat note about "all enabled MCPs by default" does NOT apply to DB MCPs — they require explicit allowlist entry.
+A refused call exits 2, is not counted against the rate limit, and is written to
+the audit log with `BLOCKED: true, reason: "destructive_op_blocked"` (the reason
+`mcp-security-auditor` and `/archon-os:mcp audit` report on).
 
-## Read-only default
+**Override:** `ARCHON_DB_ALLOW_DESTRUCTIVE=1` in the environment lets such calls
+through for that session. Pair it with a backup and a rollback plan; unset it
+afterwards.
 
-DB MCP calls are **read-only** by default. Write operations require an explicit `--allow-write` flag in the tool call args. The gate hook (`mcp-call-gate.cjs`) enforces this:
+### 2. Who may call a DB server — the generic MCP allowlist
 
-```toon
-op_classes[3]{class,examples,default,override}:
-  read,SELECT * FROM ...,allowed,no override needed
-  write,"INSERT, UPDATE, DELETE WITH WHERE",blocked,require --allow-write flag
-  destructive,"DROP, TRUNCATE, DELETE WITHOUT WHERE",HARD-BLOCKED (no override possible),never allowed
-```
+There is no DB-specific allowlist. The per-agent `mcp_servers:` frontmatter
+(`rules/agent/mcp-security-policy.md`) decides, as for every MCP server:
 
-## Destructive operations (HARD-BLOCKED)
+- `architect` lists `postgres` and `redis` → allowed.
+- `frontend`, `tester`, `devops` declare lists without them → denied.
+- An agent that declares no `mcp_servers:`, and the main session, may call any
+  server.
 
-```toon
-destructive_blocked[5]{pattern,reason}:
-  DROP\s+(TABLE|DATABASE|SCHEMA|INDEX),irreversible structure loss
-  TRUNCATE\s+TABLE,irreversible data loss
-  DELETE\s+FROM\s+\w+\s*;,DELETE without WHERE = full-table wipe
-  ALTER\s+TABLE\s+\w+\s+DROP\s+COLUMN,irreversible column loss
-  CREATE\s+(USER|ROLE)|GRANT|REVOKE,permissions change — never via MCP
-```
+### 3. Rate limits
 
-These regex patterns match in `scripts/security/sanitize-mcp-input.sh` before MCP call → if matched → call BLOCKED, audit entry has `BLOCKED:true, reason:destructive_op_blocked`.
+`postgres` and `redis` have caps in `plugin.json#mcp_rate_limits`; other
+database servers are not rate-limited.
+
+## What is NOT enforced (do it yourself)
+
+- **Writes are not gated.** `INSERT`, `UPDATE`, scoped `DELETE … WHERE …`,
+  `CREATE`, `GRANT`, `REVOKE`, `CREATE USER/ROLE` all pass. There is no
+  read-only mode and no `--allow-write` flag.
+- **Only SQL text is inspected.** A server method that drops a table from a
+  structured argument (e.g. `drop_table {name: "users"}`) carries no SQL string
+  and is not caught. Redis commands (`FLUSHALL`, `DEL`) are not inspected.
+- **Matching is lexical.** A `;` inside a string literal can split a statement
+  early (fail-closed: it may refuse a harmless call, it does not let a
+  destructive one through on that account).
 
 ## Connection string discipline
 
-- **MUST come from `.envrc`** — `POSTGRES_CONNECTION_STRING`, `REDIS_URL`
-- **NEVER** in MCP method input args — sanitizer redacts
-- **NEVER** logged — sanitizer strips before audit append
-
-## Workflow integration
-
-- **Phase 1 (Design)**: architect may use DB MCP for read-only schema introspection
-- **Phase 2 (RED)**: tdd-engineer may use DB MCP for fixture setup; writes require `--allow-write`
-- **Phase 3 (GREEN)**: builder may use DB MCP via tdd-engineer's existing fixture; never re-create
-- **Phase 4 (Review)**: security agent may NOT use DB MCP — read application code, not the DB
-- **Phase 5 (Finalize)**: devops may use DB MCP for migration verification
+- **MUST come from the environment** — `POSTGRES_CONNECTION_STRING`, `REDIS_URL`
+- **NEVER** in MCP method input args; if one is passed, the audit log redacts
+  secret-named keys and token-shaped values (`sanitizeForAudit` in the gate)
 
 ## Anti-patterns
 
 - **Hardcoding connection strings** — always env-var
-- **Using `--allow-write` to "test something"** — always pair with a checkpoint + a clear rollback plan
-- **Bypassing destructive-op check via string concatenation** — sanitizer normalizes whitespace; `DROP    TABLE  users` still matches
-- **Granting DB allowlist to frontend/mobile/scanner agents** — they have no legitimate DB use case
+- **Leaving `ARCHON_DB_ALLOW_DESTRUCTIVE=1` exported** — set it for the one operation
+- **Granting DB servers to frontend/mobile/scanner agents** — they have no legitimate DB use case
 
 ## Tie-Ins
 
-- **Spec:** §11.2, §14, §23 (MCP security)
-- **Decisions:** Q14 (postgres opt-in default; this rule formalizes the gate)
-- **Sibling rule:** `rules/agent/mcp-security-policy.md` — broader MCP allowlist + audit + rate limits (this rule is the DB-specific subset)
-- **Hook:** `hooks/mcp-call-gate.cjs` — primary enforcer
-- **Script:** `scripts/security/sanitize-mcp-input.sh` — input sanitization + destructive-pattern detection
+- **Hook:** `hooks/mcp-call-gate.cjs` — the enforcer (`isDbServer`, `findDestructiveSql`)
+- **Tests:** `__tests__/hooks/mcp-call-gate-db.test.cjs`
+- **Sibling rule:** `rules/agent/mcp-security-policy.md` — allowlist + audit + rate limits for every MCP server
 - **Skill:** `mcp-security-auditor` — read-side companion (reads the audit log)
-- **MCPs:** `mcp__plugin_archon-os_postgres__*`, `mcp__plugin_archon-os_redis__*` (not bundled in `.mcp.json` — a `disabled` flag is ignored by Claude Code, so they are omitted entirely; this policy applies the moment a project adds them per `docs/operations/MCP_GUIDE.md § Optional Servers`)
+- **MCPs:** database servers are not bundled in `.mcp.json`; this policy applies the moment a project adds one per `docs/operations/MCP_GUIDE.md § Optional Servers`
