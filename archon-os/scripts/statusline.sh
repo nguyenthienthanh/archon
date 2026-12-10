@@ -75,16 +75,7 @@ file_num() {
 # ----- Project root resolution (matches hooks/lib/hook-runtime.cjs#findProjectRoot)
 # Claude Code passes the project cwd via the JSON `cwd` field. Prefer that.
 # Fallback: walk up from $PWD looking for .claude/ or .git/ marker.
-find_project_root() {
-    if [ -n "$ARCHON_PROJECT_ROOT" ]; then echo "$ARCHON_PROJECT_ROOT"; return; fi
-    local start="${1:-$PWD}"
-    local d="$start"
-    while [ "$d" != "/" ] && [ -n "$d" ]; do
-        if [ -d "$d/.claude" ] || [ -d "$d/.git" ]; then echo "$d"; return; fi
-        d=$(dirname "$d")
-    done
-    echo "$start"
-}
+. "$(dirname "${BASH_SOURCE[0]}")/lib/project-root.sh"
 # Claude Code sends the project cwd as workspace.current_dir; older payloads use
 # a top-level cwd. Prefer current_dir, then cwd, then $PWD. Leaf keys are unique
 # so the flat grep parser reaches the nested current_dir without jq.

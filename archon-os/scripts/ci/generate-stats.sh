@@ -20,7 +20,10 @@
 
 set -e
 BASE_DIR="$(cd "$(dirname "$0")/../.." && pwd)"
-OUTPUT="$BASE_DIR/stats.json"
+# Optional output path: measure-performance.sh renders a report from a scratch
+# copy instead of rewriting the committed stats.json.
+OUTPUT="${1:-$BASE_DIR/stats.json}"
+. "$BASE_DIR/scripts/lib/component-counts.sh"
 
 # Carry the FULL version, prerelease suffix included. The old pattern stopped at
 # [0-9]+\.[0-9]+\.[0-9]+, so stats.json reported "4.0.0" while the plugin was
@@ -28,21 +31,22 @@ OUTPUT="$BASE_DIR/stats.json"
 # prerelease as a finished version.
 VERSION=$(grep -oE '"version":[[:space:]]*"[^"]+"' "$BASE_DIR/.claude-plugin/plugin.json" \
   | head -1 | sed -E 's/.*"version":[[:space:]]*"([^"]+)".*/\1/')
-AGENTS=$(find "$BASE_DIR/agents" -maxdepth 1 -name '*.md' ! -name 'README.md' | wc -l | tr -d ' ')
-SKILLS=$(find "$BASE_DIR/skills" -name 'SKILL.md' | wc -l | tr -d ' ')
-RULES_CORE=$(find "$BASE_DIR/rules/core" -name '*.md' | wc -l | tr -d ' ')
-RULES_AGENT=$(find "$BASE_DIR/rules/agent" -name '*.md' | wc -l | tr -d ' ')
-RULES_WORKFLOW=$(find "$BASE_DIR/rules/workflow" -name '*.md' | wc -l | tr -d ' ')
+archon_count_components "$BASE_DIR"
+AGENTS=$COUNT_AGENTS
+SKILLS=$COUNT_SKILLS
+RULES_CORE=$COUNT_RULES_CORE
+RULES_AGENT=$COUNT_RULES_AGENT
+RULES_WORKFLOW=$COUNT_RULES_WORKFLOW
 RULES_TOTAL=$((RULES_CORE + RULES_AGENT + RULES_WORKFLOW))
-COMMANDS=$(find "$BASE_DIR/commands" -name '*.md' ! -name 'README.md' | wc -l | tr -d ' ')
-HOOKS=$(find "$BASE_DIR/hooks" -maxdepth 1 -name '*.cjs' | wc -l | tr -d ' ')
+COMMANDS=$COUNT_COMMANDS
+HOOKS=$COUNT_HOOKS
 SCRIPTS=$(find "$BASE_DIR/scripts" -type f \( -name '*.sh' -o -name '*.cjs' \) | wc -l | tr -d ' ')
 
 # Anything Claude Code would register as an agent or a command: every .md under
 # agents/ (recursively) and commands/. A README or a reference file parked there
 # becomes a phantom agent with all tools, so the count must equal AGENTS/COMMANDS.
-REGISTERED_AGENT_FILES=$(find "$BASE_DIR/agents" -name '*.md' | wc -l | tr -d ' ')
-REGISTERED_COMMAND_FILES=$(find "$BASE_DIR/commands" -name '*.md' | wc -l | tr -d ' ')
+REGISTERED_AGENT_FILES=$COUNT_REGISTERED_AGENT_FILES
+REGISTERED_COMMAND_FILES=$COUNT_REGISTERED_COMMAND_FILES
 
 # MCP servers: total entries in .mcp.json vs enabled (not disabled). Use 0 as
 # fallback if .mcp.json isn't grep-able (jq would be cleaner but plugin is
