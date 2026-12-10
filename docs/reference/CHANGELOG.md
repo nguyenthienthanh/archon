@@ -1,5 +1,5 @@
 ---
-last_aligned_with: v4.0.0-alpha.8
+last_aligned_with: v4.0.0-alpha.9
 status: reference
 audience: contributor
 ---
@@ -12,11 +12,124 @@ All notable changes to Archon OS will be documented in this file.
 
 ## [Unreleased]
 
+## [4.0.0-alpha.9] - 2026-12-10 (Optional packs, parallel plan batches, generated multi-tool ports)
+
+### Optional packs — lean core (wave: packs)
+
+- **Domain parts of the plugin are now optional packs.** `hooks/packs.json` is the one table:
+  `jira` (jira-auto-fetch), `design` (design-conformance, six design skills, Figma MCP), `mobile`
+  (mobile agent), `playwright`, `vitest` and `firebase` (their MCP servers). Everything it does not
+  list is `core`. A pack is on when `ARCHON_PACKS` names it (`all` = the old behaviour, `auto,jira`
+  = detected plus jira), else when the project matches its `detect` rule (root files,
+  `package.json` deps, env, or another active pack). Default is auto-detect.
+- **Hooks of an unused pack do not run.** `hook-flags.isHookEnabled()` — the gate profiles
+  already use — also checks the hook's pack; core hooks pay nothing, a pack hook ~0.05 ms.
+- **Skills and agents cannot be unloaded per project** (Claude Code has no such setting; plugin
+  skills ignore `skillOverrides`). session-start prints one `📦 Packs — not used by this project`
+  line and `agent-detector` does not route to what it names.
+- **MCP tools of unused packs are hidden by `/project init`** via `scripts/project-packs.cjs
+  --write`: `permissions.deny` rules `mcp__plugin_archon-os_<server>__*` in
+  `.claude/settings.local.json`, recomputed on each run. The servers still start —
+  `disabledMcpjsonServers` only covers a project's own `.mcp.json`; the script lists the `/mcp`
+  toggles that stop them.
+- **`scripts/ci/validate-packs.cjs`** (enforced by its jest suite): every listed name exists on
+  disk, sits in one pack, and no minimal-profile or fail-closed hook leaves core.
+- Measured on a plain Node project (`hook-bench`, auto vs `ARCHON_PACKS=all`): process counts per
+  event unchanged (both pack hooks were already chain members); wall time equal within noise.
+  The saving is context, not latency: 6 skills and 1 agent not routed to and 4 MCP servers' tools hidden.
+- **`project-packs.cjs --write` removes only the deny rules it added.** It dropped any
+  `mcp__plugin_archon-os_<server>__*` rule matching its own, including one the user wrote. Rules it
+  adds are now recorded in `.claude/cache/packs-managed-deny.json` (kept out of
+  `settings.local.json`, whose schema is Claude Code's) and only those are removed; a rule already
+  present is the user's and is never claimed. It exits 2 rather than write through a symlinked
+  `.claude/`, `settings.local.json` or cache path, writes via temp file + rename, and keeps the
+  file's indentation. Tests: `never removes a user-authored rule…`, `keeps a user-authored deny
+  rule…`, `refuses to write through a symlinked…`, `writes atomically and keeps the file's indentation`.
+- **Pack detection cannot hang a hook.** `package.json` (and the `.env` / `.envrc` / `.env.local`
+  files `env-resolver` parses) were read with `readFileSync`, which blocks forever on a FIFO and
+  never ends on a symlink to `/dev/zero`. New `safe-stdin.readRegularFile`: regular file only (a
+  symlink to one is fine), ≤ 1 MB, opened `O_NONBLOCK` and re-checked with `fstat`; anything else
+  counts as absent. Parsed deps are cached per process by file identity + size + mtime (20 000-dep
+  `package.json`: 4.0 ms first call, 0.03 ms after). Tests: `treats a FIFO package.json as absent…`,
+  `…symlinked to /dev/zero…`, `treats a FIFO .env as absent…`, `ignores a package.json over 1 MB…`,
+  `parses an unchanged package.json once per process`.
+
+### Parallel plan batches in git worktrees (wave: parallel-plan)
+
+- **`/archon-os:plan parallel` runs independent tasks side by side.** New
+  `scripts/plans/parallel-batch.cjs` picks the ready T4s of the active story whose declared
+  `artifacts:` are disjoint — from each other and from every task already `active` — using the
+  existing L1 detector (`check-l1-files.sh`), caps the batch (`--max`, default 3), creates
+  `.claude/worktrees/plan-<ID>` on branch `plan/<ID>` for each, claims it, and writes a handoff
+  (task, files it may touch, files the other members own, test command). `--dry-run` prints a
+  `SELECT`/`SKIP` line per task with the reason. A dependency must be `done`, not just `active`
+  (its code is not on the base yet); a task with no declared artifacts or no test command is
+  never batched.
+- **`--collect` merges back without forcing.** Dependency order; dirty or empty branches stay
+  `PENDING`; a branch that touched a file outside its artifacts is not merged and is recorded in
+  `conflicts.jsonl` for `conflict-arbiter`; each merge runs the task's test command on the
+  merged tree before committing, and a merge conflict or failing test aborts that merge and
+  stops. Merged members are marked done, their worktree removed and branch deleted.
+- **Building blocks, reused rather than duplicated.** `next-task.sh` gains `--task <ID>` and
+  `--no-active` so a batch claims through the same lock, checkpoint and rollback as
+  `/archon-os:plan next`. New `complete-task.sh` marks an `active` task `done` the same way.
+  `check-l1-files.sh --list-artifacts <file>` exposes the one `artifacts:` parser.
+- `parallel` is deliberately not a bare-word verb: it creates worktrees and branches.
+- **`--collect` scope check sees renames, symlinks and gitlinks.** It used `git diff --name-only`,
+  whose rename detection reported `git mv secret.js src/new.js` as `src/new.js` alone, so a branch
+  could delete a file it did not own. Now `git diff --raw --no-renames -z`; a branch that adds a
+  symlink (120000) or gitlink (160000) at any path is `REFUSED`. Tests: `a rename cannot hide…`,
+  `refuses a branch that introduces a symlink…` / `…a gitlink…`.
+- **`--collect` needs a clean main and never claims an abort that failed.** Tracked changes outside
+  the plan tree (staged or not) or an in-progress merge stop it before merging (exit 5). A test
+  command that edited a merged file made `git merge --abort` fail while the script printed "merge
+  aborted"; now it prints `ABORT-FAILED … main is mid-merge` and exits 8. Tests: `refuses to
+  collect into a main checkout with tracked changes`, `a failing test that edited the merged tree…`.
+- **Plan test commands are shown and approved before they run.** `test_command:` from the plan
+  runs through a shell. Every `SELECT` line (and the handoff) prints it; `--collect` runs it only
+  with `--trust-plan-commands`, else exits 7 listing the commands (`--test-cmd CMD` runs a
+  caller-supplied command instead). The skill and `commands/plan.md` tell the main session to show
+  the commands to the user before passing the flag. Tests: `shows each test command on SELECT…`,
+  `will not run plan-supplied test commands on --collect without approval`.
+- **Task ids cannot forge history fields.** `next-task.sh` and `complete-task.sh` put the id
+  unescaped into `history.jsonl`, so an id like `TASK-7","verb":"forged` wrote a different event.
+  Both now use `_lib.sh#_json_escape` for every string field. Test: `next-task.sh and
+  complete-task.sh keep history.jsonl valid JSON for any task id`.
+- **`conflicts-scan.sh check` printed `0` twice when nothing was open** (`grep -c` prints 0 and
+  exits 1, then `|| echo 0`). Test: `check prints the open-conflict count once, also when it is 0`.
+
+### Cross-tool porter: generated, checked, OpenCode added (wave: porter)
+
+- **Ports carried a dangling `@AGENTS.md` instead of the kernel.** The porter read `CLAUDE.md`,
+  which is only a Claude Code `@AGENTS.md` import bridge, so Copilot and Codex got that one line
+  and none of the actual instructions. It now reads `AGENTS.md` (canonical); `CLAUDE.md` is the fallback.
+- **Brace globs broke under comma splitting.** `applyTo` (Copilot) and `globs` (Cursor) take
+  comma-separated lists, so `**/*.{ts,tsx,…}` was cut into fragments. Globs are now spelled out.
+- **Deterministic output.** Sorted listings, relative manifest paths, no `generatedAt` timestamp.
+  Every generated markdown file carries a `GENERATED by archon-os/scripts/port-plugin.cjs from
+  <plugin> v<version>: <source>` header after its frontmatter; `PORT_MANIFEST.json` has `generatedBy`.
+- **`--check`.** Generates each target twice in a temp dir and exits 1 on non-determinism,
+  on a format violation (Codex `AGENTS.md` > 32 KiB, skill name ≠ folder, `.mdc` without
+  `alwaysApply`/`description` or > 500 lines, `.instructions.md` without `applyTo`, missing header,
+  manifest ≠ files), or, with `--out <dir>`, on drift from a committed port. `--plugin-root` selects the source.
+- **Native targets.** Codex gets skills as `.agents/skills/<name>/`; Cursor gets one `.mdc` per rule
+  (core always-apply, agent glob-attached, workflow description-requested) plus an overview.
+  **New `opencode` target:** `AGENTS.md` + `.opencode/skills/`, `.opencode/agents/` (`mode: subagent`,
+  Claude-only frontmatter dropped) and `.opencode/commands/`.
+- Docs: `archon-os/scripts/PORT_USAGE.md` is the single porter reference (with doc URLs per format
+  check); `docs/PORTABILITY.md` links to it instead of repeating the target table.
+- Tests: `port-plugin.test.cjs` 74 → 92 (fixture plugin, header/format/drift/determinism cases).
+- **The porter will not write through a symlink inside `--out`.** Every output path is checked
+  below the output dir before the first write; an existing symlinked file or directory makes it
+  throw. Tests: `writePortBundle refuses to write through a symlink inside outDir` (2).
+
 ## [4.0.0-alpha.8] - 2026-12-10 (Hook profiles, instincts, rubric, gate bench, Slack MCP removed)
 
 ### Removed — bundled Slack MCP server
 
 - **Slack is no longer a bundled MCP server** (6 → 5). `@modelcontextprotocol/server-slack` is deprecated with no trusted replacement, so it is gone from `.mcp.json`, the `plugin.json` rate limits, the `devops` allowlist, `.envrc.template` (`SLACK_*`), the ccpm/project config templates, `archon setup slack`, `save-mcp-response.sh` types and the Phase 5 "notify Slack" step, along with every doc, rule and command that presented it as shipped. Slack token secret-detection patterns stay. To keep using Slack, add your own server to your project's `.mcp.json`.
+
+### Dead code and stale claims (wave: deadcode)
 
 - **Destructive SQL to a database MCP server is now refused.** `db-access-policy.md` said it was
   blocked; nothing blocked it. `mcp-call-gate` now exits 2 on `DROP`, `TRUNCATE`,

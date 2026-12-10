@@ -499,6 +499,29 @@ describe('conflicts-scan.sh', () => {
         ], { encoding: 'utf8', timeout: SCRIPT_TIMEOUT_MS, killSignal: 'SIGKILL' });
         expect(r.status).toBe(5);
     });
+
+    // `check` used to call hooks/conflict-detector.cjs, which does not exist, so it
+    // always exited 3. It runs the L1 detector hook against active.task instead.
+    test('check runs the L1 detector (exit 0, no missing-detector error)', () => {
+        const r = spawnSync('bash', [
+            path.join(SCRIPTS_DIR, 'conflicts-scan.sh'),
+            'check', '--plans-dir', plans,
+        ], { encoding: 'utf8', timeout: SCRIPT_TIMEOUT_MS, killSignal: 'SIGKILL', input: '' });
+        expect(r.stderr).not.toMatch(/not found/);
+        expect(r.status).toBe(0);
+    });
+
+    test('check prints the open-conflict count once, also when it is 0', () => {
+        const runCheck = () => spawnSync('bash', [
+            path.join(SCRIPTS_DIR, 'conflicts-scan.sh'),
+            'check', '--plans-dir', plans,
+        ], { encoding: 'utf8', timeout: SCRIPT_TIMEOUT_MS, killSignal: 'SIGKILL', input: '' });
+        const countLine = (out) => out.split('\n').slice(out.split('\n').findIndex((l) => /open conflicts:/.test(l)) + 1).filter(Boolean);
+        fs.writeFileSync(path.join(plans, 'conflicts.jsonl'), '');
+        expect(countLine(runCheck().stdout)).toEqual(['0']);
+        fs.rmSync(path.join(plans, 'conflicts.jsonl'));
+        expect(countLine(runCheck().stdout)).toEqual(['0']);
+    });
 });
 
 // ---------------------------------------------------------------------------

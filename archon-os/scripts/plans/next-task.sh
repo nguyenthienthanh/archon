@@ -23,7 +23,12 @@
 # critical section and exits 2.
 #
 # Usage:
-#   next-task.sh [--plans-dir <path>] [--dry-run] [--rebuild]
+#   next-task.sh [--plans-dir <path>] [--dry-run] [--rebuild] [--task <ID>] [--no-active]
+#
+# --task <ID> claims that specific task instead of the first ready one; it must
+# be in the ready set, else exit 2. --no-active leaves active.json#task alone.
+# Both exist for parallel-batch.cjs, which claims several disjoint tasks at
+# once through this same lock + checkpoint + rollback path rather than its own.
 #
 # --rebuild regenerates graph-index.json from the tree before dispatching. Use
 # it to opt a project in, or to heal an index the staleness check keeps
@@ -45,12 +50,16 @@ source "${SCRIPT_DIR}/_lib.sh"
 PLANS_DIR=""  # resolved below via plans_dir
 DRY_RUN=0
 REBUILD=0
+WANT_TASK=""
+SET_ACTIVE=1
 while [ $# -gt 0 ]; do
     case "$1" in
         --plans-dir) PLANS_DIR="$2"; shift 2 ;;
         --plans-dir=*) PLANS_DIR="${1#--plans-dir=}"; shift ;;
         --dry-run) DRY_RUN=1; shift ;;
         --rebuild) REBUILD=1; shift ;;
+        --task) WANT_TASK="${2:-}"; [ -n "$WANT_TASK" ] || { echo "--task needs an ID" >&2; exit 5; }; shift 2 ;;
+        --no-active) SET_ACTIVE=0; shift ;;
         *) echo "unknown arg: $1" >&2; exit 5 ;;
     esac
 done
@@ -131,6 +140,14 @@ if [ -z "$CANDIDATES" ]; then
     exit 2
 fi
 
+if [ -n "$WANT_TASK" ]; then
+    CANDIDATES=$(printf '%s' "$CANDIDATES" | awk -F'\t' -v w="$WANT_TASK" '$1 == w')
+    if [ -z "$CANDIDATES" ]; then
+        echo "${WANT_TASK} is not a ready T4 under ${ACTIVE_STORY}" >&2
+        exit 2
+    fi
+fi
+
 PICK_LINE=$(printf '%s' "$CANDIDATES" | head -1)
 PICK_ID=$(echo "$PICK_LINE" | awk -F'\t' '{print $1}')
 PICK_FILE=$(echo "$PICK_LINE" | awk -F'\t' '{print $2}')
@@ -173,9 +190,12 @@ claim_and_dispatch() {
         return 4
     fi
 
-    set_active_field "$PLANS_DIR" "task" "$PICK_ID"
+    if [ "$SET_ACTIVE" = "1" ]; then
+        set_active_field "$PLANS_DIR" "task" "$PICK_ID"
+    fi
 
-    local event="{\"ts\":\"${now}\",\"verb\":\"next\",\"target\":\"${PICK_ID}\",\"story\":\"${ACTIVE_STORY}\",\"checkpoint\":\"${ckpt}\",\"revision\":${new_rev}}"
+    # Ids come from plan frontmatter: escape them, or an id holding `"` forges fields.
+    local event="{\"ts\":\"${now}\",\"verb\":\"next\",\"target\":\"$(_json_escape "$PICK_ID")\",\"story\":\"$(_json_escape "$ACTIVE_STORY")\",\"checkpoint\":\"$(_json_escape "$ckpt")\",\"revision\":${new_rev}}"
     append_history "$PLANS_DIR" "$event"
 
     printf '%s\t%s\n' "$PICK_ID" "$PICK_FILE"

@@ -1,6 +1,6 @@
 ---
 name: plan-orchestrator
-description: "Routes plan-tree intents (bootstrap, expand, next, status, replan, promote, archive, undo, freeze, thaw, conflicts) to their scripts. Use when /archon-os:plan or a plan verb is invoked."
+description: "Routes plan-tree intents (bootstrap, expand, next, parallel, status, replan, promote, archive, undo, freeze, thaw, conflicts) to their scripts. Use when /archon-os:plan or a plan verb is invoked."
 allowed-tools: Read, Grep, Glob, Edit, Write, Bash
 effort: medium
 user-invocable: false
@@ -8,7 +8,7 @@ user-invocable: false
 
 # Plan Orchestrator
 
-Single entry point for the 11-verb hierarchical-planning vocabulary. Routes user intent → backing script, run as `bash "${CLAUDE_PLUGIN_ROOT}/scripts/plans/<script>" <remaining-args>`. Show the script's stdout verbatim; on a non-zero exit show stderr too and stop.
+Single entry point for the 12-verb hierarchical-planning vocabulary. Routes user intent → backing script, run as `bash "${CLAUDE_PLUGIN_ROOT}/scripts/plans/<script>" <remaining-args>` (`.cjs` scripts: `node` instead of `bash`). Show the script's stdout verbatim; on a non-zero exit show stderr too and stop.
 
 **Owner command:** `commands/plan.md` (stub; this skill is the playbook)
 **Bare-word router:** `hooks/bare-word-router.cjs` (active-plan vocabulary)
@@ -16,13 +16,14 @@ Single entry point for the 11-verb hierarchical-planning vocabulary. Routes user
 
 ---
 
-## verb_table[11]
+## verb_table[12]
 
 ```toon
-verbs[11]{verb,tier_in,tier_out,script,mutates_active_json}:
+verbs[12]{verb,tier_in,tier_out,script,mutates_active_json}:
   bootstrap,—,T0+T1+T2,new-plan.sh,true
   expand,T1/T2/T3,T2/T3/T4,expand-node.sh,false
   next,T3,T4,next-task.sh,true
+  parallel,T3,T4 batch,parallel-batch.cjs,false
   status,—,—,render-plan-tree.sh,false
   replan,T1-T4,T1-T4,replan-node.sh,false
   promote,T4,T1/T2,promote-node.sh,false
@@ -37,15 +38,16 @@ verbs[11]{verb,tier_in,tier_out,script,mutates_active_json}:
 
 ---
 
-## intent_keywords[11]
+## intent_keywords[12]
 
 Used by Stage 2 of the routing pipeline when the user's input has no explicit verb prefix. Match by stemmed substring (case-insensitive).
 
 ```toon
-keywords[11]{verb,phrases}:
+keywords[12]{verb,phrases}:
   bootstrap,"plan|bootstrap|set up the plan|init plan|new plan"
   expand,"expand|decompose|break down|drill down|split into stories|split into tasks"
   next,"next|next task|what's next|claim next|dispatch next|pick up"
+  parallel,"in parallel|parallel batch|worktrees|fan out tasks|collect batch|merge back"
   status,"status|tree|render|show plan|where are we|progress"
   replan,"replan|rework|reset|redo plan|discard plan|change plan"
   promote,"promote|surface|bubble up|elevate|discovery|insight up"
@@ -91,7 +93,7 @@ If Stage 1 doesn't match, scan input against `intent_keywords`. Match each keywo
 No explicit verb, no keyword match. Surface a structured prompt:
 
 ```
-Couldn't auto-route this. The plan vocabulary is: bootstrap, expand, next, status,
+Couldn't auto-route this. The plan vocabulary is: bootstrap, expand, next, parallel, status,
 replan, promote, archive, undo, freeze, thaw, conflicts. Closest matches: <top 2 by
 edit distance>. Reply with a verb or `/archon-os:plan status` to see the tree.
 ```
@@ -130,6 +132,8 @@ Every backing script that writes a node file must:
 | `new-plan.sh` | bootstrap | Init `.claude/plans/` skeleton (existing, idempotent) |
 | `expand-node.sh` | expand | Decompose T2→T3 or T3→T4. Dispatches feature-architect or story-planner agent. |
 | `next-task.sh` | next | Dispatch next ready T4 — reads `graph-index.json` when the project has a fresh one, else rescans the active T3's task files. `--rebuild` regenerates the index. |
+| `parallel-batch.cjs` | parallel | Pick ready, file-disjoint T4s (L1 detector), one git worktree + handoff each; `--collect` merges them back. See **Parallel batches** below. |
+| `complete-task.sh` | (helper) | Mark an `active` T4 `done` under the dispatch lock. Called by `parallel-batch.cjs --collect`. |
 | `freeze-branch.sh` | freeze | Cascade-freeze descendants. Save checkpoint, refuse on done/archived. |
 | `thaw-branch.sh` | thaw | Reverse freeze. Validate blocker resolved + git-diff compatibility per §21.6. |
 | `archive-feature.sh` | archive | Compress completed T2 to summary + move originals to `archive/`. |
@@ -140,6 +144,41 @@ Every backing script that writes a node file must:
 | `resolve-node.sh` | (helper) | Resolve `<input>` to node ID. Exit 0/1/2. |
 
 Existing: `new-plan.sh`, `validate-plan-tree.sh`, `render-plan-tree.sh`. All others new in v3.7.2.
+
+### Parallel batches — `/archon-os:plan parallel`
+
+Runs independent T4s of the active story at the same time, one git worktree per
+task. The selection rules, exit codes and merge-back steps are in the header of
+`scripts/plans/parallel-batch.cjs` — that header is the reference; this section is
+only the main-session protocol.
+
+1. `node "${CLAUDE_PLUGIN_ROOT}/scripts/plans/parallel-batch.cjs" --dry-run [--max N]` —
+   show the user the `SELECT` / `SKIP` lines (every skipped task says why). Stop here
+   if nothing is selectable. Each `SELECT` line ends in `test: \`<cmd>\`` — the
+   member's `test_command` from the plan, which `--collect` runs **through a shell**.
+   Show those commands to the user verbatim and get an explicit OK for them.
+2. Same command without `--dry-run` — creates `.claude/worktrees/plan-<ID>` on branch
+   `plan/<ID>` per member, claims each through `next-task.sh --task <ID> --no-active`,
+   and writes `<plans>/parallel/<ID>.handoff.md`.
+3. Spawn **one Agent per handoff, all in the same message** (so they run
+   concurrently). No `isolation` option — the worktree already exists. Prompt:
+   `Your working directory is <worktree>; cd there first and work only there. Read
+   <handoff> and follow it.` Pick the agent from the task's `agent:` field.
+4. When the agents report back: `… parallel-batch.cjs --collect --trust-plan-commands`
+   — pass that flag **only** if the user approved the test commands shown in step 1
+   (without it, `--collect` exits 7 and lists them again; `--test-cmd CMD` instead runs
+   a command the user gave for every member). The main checkout must have no
+   uncommitted tracked changes. It merges finished members in dependency order and
+   prints `MERGED` / `PENDING` / `OUT-OF-SCOPE` / `REFUSED` / `CONFLICT` /
+   `TESTS-FAILED` / `ABORT-FAILED` per member. On `OUT-OF-SCOPE` hand the recorded
+   `CONFLICT-NNNNN` to the `conflict-arbiter` agent. `REFUSED` = the branch adds a
+   symlink or gitlink; tell the user. On `CONFLICT` or `TESTS-FAILED` it has already
+   aborted the merge and stopped — fix on the member's branch, then collect again.
+   On `ABORT-FAILED` (exit 8) main is still mid-merge: show the user `git status` and
+   let them decide. Never resolve by force.
+
+`parallel` is not a bare-word verb (`hooks/bare-word-router.cjs` does not route it):
+it creates worktrees and branches, so it runs only when typed after `/archon-os:plan`.
 
 ### `graph-index.json` — the adjacency cache
 

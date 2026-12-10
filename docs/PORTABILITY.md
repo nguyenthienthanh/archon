@@ -83,8 +83,9 @@ Exact equivalents above are best-effort — see each tool's extension docs for a
 | Tool | Status | Estimated coverage | What works / what doesn't |
 |------|--------|-------------------:|---------------------------|
 | **Claude Code** | ✅ First-class, fully tested | **100%** | Everything |
-| **Codex** | 🟡 Porter ships `AGENTS.md` (`port-plugin.cjs codex`) | **~85%** | Skills + commands + MCP. No hooks (Codex has no lifecycle events). |
-| **Cursor** | 🟡 Porter ships `.cursor/rules/*.mdc` (`port-plugin.cjs cursor`) | **~80%** | Rules + skills + agent conventions. Different extension model. |
+| **Codex** | 🟡 Porter ships `AGENTS.md` + `.agents/skills/` (`port-plugin.cjs codex`) | **~85%** | Kernel + native skills + command index + MCP. No hooks. |
+| **OpenCode** | 🟡 Porter ships `AGENTS.md` + `.opencode/{skills,agents,commands}/` (`port-plugin.cjs opencode`) | not measured | Kernel + native skills, subagents, commands. No hooks. |
+| **Cursor** | 🟡 Porter ships `.cursor/rules/archon-os/**/*.mdc` (`port-plugin.cjs cursor`) | **~80%** | One rule per `.mdc` + overview. Different extension model. |
 | **GitHub Copilot** | 🟡 Porter ships `.github/copilot-instructions.md` (`port-plugin.cjs copilot`) | **~80%** | Repo-wide + path-scoped instructions. No hooks. |
 | **Windsurf** | 📋 Community request | **~75%** | Rules + skills + MCP. Unknown hook parity. |
 
@@ -94,21 +95,9 @@ Coverage numbers are **estimates based on documented feature overlap** — not m
 
 ## Automated Porter (v3.8.0-alpha.3+)
 
-A one-command porter generates the universal layer in each target tool's native format:
+`archon-os/scripts/port-plugin.cjs` generates the universal layer for Copilot, Codex, Cursor and OpenCode, and `--check` proves the output is deterministic, well-formed and in sync. Targets, output layout, format checks and CLI: **[`archon-os/scripts/PORT_USAGE.md`](../archon-os/scripts/PORT_USAGE.md)** (the one place it is documented).
 
-```bash
-node archon-os/scripts/port-plugin.cjs <target> [--out <dir>] [--dry-run]
-#   target: copilot | codex | cursor | all
-```
-
-| Target | Output | Notes |
-|--------|--------|-------|
-| `copilot` | `.github/copilot-instructions.md` + path-scoped `.github/instructions/*.instructions.md` (`applyTo:` frontmatter) | Repo-wide + per-area instructions |
-| `codex` | `AGENTS.md` | Codex/OpenAI convention; hooks excluded (no lifecycle events) |
-| `cursor` | `.cursor/rules/*.mdc` (`description`/`globs`/`alwaysApply`) | One rule doc per category + an overview |
-| `all` | all three | Each run also writes `PORT_MANIFEST.json` |
-
-The porter automates steps 1–5 of the manual guide below. See `archon-os/scripts/PORT_USAGE.md` for details. It does **not** port the hook layer (step 2) — that remains a per-tool engineering task.
+The porter automates steps 1 and 3–5 of the manual guide below. It does **not** port the hook layer (step 2) — that remains a per-tool engineering task.
 
 ## Porting Guide for Contributors
 

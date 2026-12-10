@@ -1,5 +1,5 @@
 {
-  "version": "4.0.0-alpha.8",
+  "version": "4.0.0-alpha.9",
   "components": {
     "agents": 16,
     "skills": { "total": 45 },
@@ -7,28 +7,28 @@
     "commands": 26,
     "hooks": 49,
     "mcpServers": { "total": 5, "enabled": 5 },
-    "scripts": 120,
+    "scripts": 127,
     "registeredAgentFiles": 16,
     "registeredCommandFiles": 26
   },
   "performance": {
     "alwaysLoaded": "frontmatter name + description of skills, agents and commands (chars / 4)",
     "alwaysLoadedLines": 87,
-    "alwaysLoadedChars": 15064,
-    "alwaysLoadedTokens": 3766,
-    "frontmatterChars": { "skills": 8762, "agents": 2717, "commands": 3585 },
+    "alwaysLoadedChars": 15119,
+    "alwaysLoadedTokens": 3779,
+    "frontmatterChars": { "skills": 8788, "agents": 2728, "commands": 3603 },
     "savingsPercent": 97,
     "overheadPercent": 1,
     "runCost": {
       "quick": { "chars": 3148, "tokens": 787 },
-      "standard": { "chars": 17530, "tokens": 4382 },
-      "deep": { "chars": 35461, "tokens": 8865 }
+      "standard": { "chars": 17836, "tokens": 4459 },
+      "deep": { "chars": 35767, "tokens": 8941 }
     }
   },
   "codebase": {
-    "cjsLines": 36082,
-    "mdLines": 24240,
-    "shLines": 12862,
-    "totalFiles": 508
+    "cjsLines": 38028,
+    "mdLines": 24245,
+    "shLines": 12990,
+    "totalFiles": 517
   }
 }

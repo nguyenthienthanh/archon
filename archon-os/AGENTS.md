@@ -1,6 +1,6 @@
 # Archon OS — Planning-First AI Engineering Operating System
 
-**System:** Archon OS v4.0.0-alpha.8 | **Format:** [TOON](https://github.com/toon-format/toon)
+**System:** Archon OS v4.0.0-alpha.9 | **Format:** [TOON](https://github.com/toon-format/toon)
 **Philosophy:** Claude is the **Kernel** — orchestrates, verifies, and schedules. 16 specialized agent processes, 5-phase TDD scheduler, TOON-compressed state, multi-session memory, and deterministic safety gates.
 
 ---
@@ -122,7 +122,7 @@ commands[14]{cmd,purpose}:
   /archon,"System status, agent roster, prompt metrics, learning loop (/af alias supported)"
   /help,"Interactive plugin documentation and routing guide"
   /archon-os:research,"Plan-only research: clarify until clear → scouts → plan → independent verify → artifact. Writes no code (hook-enforced)"
-  /archon-os:plan,"Hierarchical planning engine: plan/expand/next/replan/promote/archive/status/undo"
+  /archon-os:plan,"Hierarchical planning engine: plan/expand/next/parallel/replan/promote/archive/status/undo"
   /archon-os:heal,"Self-healing diagnostic: propose safe patches for F2/F3 failures"
   /archon-os:mcp,"MCP rate limit monitoring, per-agent access control, sanitized audit"
   /archon-os:dashboard,"Terminal dashboard for active runs, plans, and metrics"
@@ -159,17 +159,18 @@ core_paths[13]{topic,path}:
 ## 📦 Resources (Single Source of Component Counts)
 
 ```toon
-resources[8]{name,location}:
+resources[9]{name,location}:
   Agents (16),agents/
   Commands (26),commands/
   Rules (69),rules/{core|agent|workflow}/
   Skills (45),skills/
   Hooks (49),hooks/
   MCP (5),.mcp.json
+  Optional packs (ARCHON_PACKS),hooks/packs.json — hooks/README.md § Packs
   AI References,docs/
   Human Docs,docs/README.md
 ```
 
 ---
 
-**Version:** 4.0.0-alpha.8 | **Single Source of Truth:** `archon-os/AGENTS.md`
+**Version:** 4.0.0-alpha.9 | **Single Source of Truth:** `archon-os/AGENTS.md`

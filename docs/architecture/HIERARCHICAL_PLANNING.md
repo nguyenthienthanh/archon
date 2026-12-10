@@ -498,6 +498,20 @@ When two tasks overlap (file / function / schema / semantic / architectural — 
 
 Arbiter logs the decision to `conflicts.jsonl`. Single accountability.
 
+### Parallel batches — disjoint tasks in git worktrees
+
+`/archon-os:plan parallel` turns the L1 check from a brake into a scheduler. It
+picks the ready T4s of the active story whose declared `artifacts:` do not overlap
+each other or any already-active task (the same `check-l1-files.sh`, not a second
+detector), gives each its own `git worktree` + `plan/<ID>` branch and a handoff
+listing the files it may and may not touch, and the main session spawns one agent
+per handoff. `--collect` merges finished branches back in dependency order: a
+branch that touched a file outside its artifacts is not merged and lands in
+`conflicts.jsonl` for the arbiter; a merge conflict or a failing test command
+aborts that merge and stops the run. A task with no declared artifacts never joins
+a batch — nothing could prove it is disjoint. Rules and exit codes: the header of
+`archon-os/scripts/plans/parallel-batch.cjs`.
+
 ### Master-planner — the kernel that never executes
 
 ```yaml
@@ -635,7 +649,7 @@ This is an explicit engineering trade-off vs. "let the agent figure it out." Arc
 
 - **Pillar overview:** [`README.md § 1 · Hierarchical Planning`](../../README.md#1--hierarchical-planning--) — the marketing-flavored summary with diagrams.
 - **Schema spec:** generated `INDEX.md` at `.claude/plans/INDEX.md` (auto-emitted by `new-plan.sh`) — canonical file layout.
-- **Skill playbook:** [`archon-os/skills/plan-orchestrator/SKILL.md`](../../archon-os/skills/plan-orchestrator/SKILL.md) — the 11-verb dispatcher.
+- **Skill playbook:** [`archon-os/skills/plan-orchestrator/SKILL.md`](../../archon-os/skills/plan-orchestrator/SKILL.md) — the 12-verb dispatcher.
 - **Plan-loader budget math:** [`archon-os/skills/plan-loader/SKILL.md`](../../archon-os/skills/plan-loader/SKILL.md) — how the 800-token ceiling holds.
 - **Grounding discipline rule:** [`archon-os/rules/core/grounding-discipline.md`](../../archon-os/rules/core/grounding-discipline.md) — the anti-hallucination contract.
 - **Memory trust policy:** [`archon-os/rules/core/memory-trust-policy.md`](../../archon-os/rules/core/memory-trust-policy.md) — source-ranked confidence ceilings.
