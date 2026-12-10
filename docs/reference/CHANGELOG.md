@@ -92,6 +92,10 @@ All notable changes to Archon OS will be documented in this file.
 
 ### Gate measurement (gate-bench)
 
+- **Claim-scope gate is warn-only by default.** On the corpus it blocks 36% of results it
+  should allow, and as a PostToolUse hook a block prevents nothing; the verdict now reaches the
+  model as context. `ARCHON_CLAIM_GATE=block` restores blocking, `=false` turns it off.
+
 - **The blocking gates are now measured.** `scripts/perf/gate-bench.cjs` runs a labelled corpus
   (`scripts/gate-corpus/`, 105 hook payloads across claim-scope, pre-flight, scout-block,
   mcp-call-gate and research-write-guard) through the real hook processes and reports

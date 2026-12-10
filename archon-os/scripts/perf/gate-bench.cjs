@@ -130,6 +130,9 @@ function runCase(corpus, kase, { env: extraEnv = {} } = {}) {
         ARCHON_PROJECT_ROOT: root,
         CLAUDE_PLUGIN_ROOT: PLUGIN_ROOT,
         ARCHON_GATE_LEDGER: 'false',
+        // The bench measures each gate's detector, so claim-scope runs in its
+        // opt-in blocking mode (its default is warn-only).
+        ARCHON_CLAIM_GATE: 'block',
         ...extraEnv,
       },
     });

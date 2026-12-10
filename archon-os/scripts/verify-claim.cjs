@@ -29,9 +29,11 @@
  *
  * Exit codes
  *   0  nothing adverse  |  1  adverse verdict (blocked)  |  2  usage error, or
- *   in --hook mode, blocked (PostToolUse exit 2 returns stderr to the model).
+ *   in --hook mode with ARCHON_CLAIM_GATE=block, blocked (PostToolUse exit 2
+ *   returns stderr to the model). Default --hook mode is warn-only: exit 0 and
+ *   the verdict goes to the model as additionalContext.
  *
- * Disable the hook: ARCHON_CLAIM_GATE=false
+ * Hook mode: ARCHON_CLAIM_GATE=false (off) | block (blocking) | unset (warn)
  * Tune: ARCHON_VERIFIER_K, ARCHON_VERIFIER_THRESHOLD, ARCHON_VERIFIER_LOOP_CAP
  */
 
@@ -146,8 +148,19 @@ function runHookMode() {
   }
   for (const probe of gate.required_probes) lines.push(`   required:   ${probe}`);
   lines.push('   Narrow the claim to what was observed, or run the counterfactual probe. A retry must add EVIDENCE, not rewording.');
-  console.error(lines.join('\n'));
-  return 2;
+
+  // Warn-only by default. gate-bench measured 36% false positives on its corpus,
+  // and as a PostToolUse hook a block prevents nothing — it only costs a turn.
+  // ARCHON_CLAIM_GATE=block restores the blocking behaviour.
+  if (process.env.ARCHON_CLAIM_GATE === 'block') {
+    console.error(lines.join('\n'));
+    return 2;
+  }
+  lines[0] = lines[0].replace('⛔', '⚠️');
+  process.stdout.write(JSON.stringify({
+    hookSpecificOutput: { hookEventName: 'PostToolUse', additionalContext: lines.join('\n') },
+  }));
+  return 0;
 }
 
 function runGateMode(json) {

@@ -176,8 +176,11 @@ config[3]{env,default,meaning}:
   ARCHON_VERIFIER_LOOP_CAP,2,retries before a human is asked
 ```
 
-`ARCHON_CLAIM_GATE=false` disables the PostToolUse scope gate only; the explicit
-`--gate` / `--aggregate` path stays available.
+The PostToolUse scope gate is **warn-only by default**: its verdict reaches the model as
+context and nothing is blocked (gate-bench measured 36% false positives, and a
+post-tool block prevents nothing). `ARCHON_CLAIM_GATE=block` makes it block again;
+`ARCHON_CLAIM_GATE=false` turns it off. The explicit `--gate` / `--aggregate` path is
+unaffected.
 
 ---
 
