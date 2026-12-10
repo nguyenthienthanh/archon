@@ -561,9 +561,9 @@ v3.7.0 ships eight composable features organized into four themes. Each pillar i
 
 ### 9.5. Semantic Conflict Detection (Resilience)
 
-**What:** Four detection layers gate every task dispatch. L1 lexical (file-set intersection, <100ms, free). L2 syntactic (function/region overlap via tree-sitter, <300ms, cheap). L3 semantic (LLM intent comparison, deferred to v3.7.2+). L4 architectural (LLM vs `permanent_memory.md`, deferred to v3.7.2+). Conflicting branches **freeze**; descendants cascade; siblings stay free. Five resolution paths: auto-thaw on compatible-blocker-done, auto-discard-with-replan on incompatible, user-priority, sequential reorder, full replan.
+**What:** Four detection layers gate every task dispatch. L1 lexical (file-set intersection, <100ms, free). L2 syntactic (function/region overlap) — not implemented; only L1 runs today. L3 semantic (LLM intent comparison, deferred to v3.7.2+). L4 architectural (LLM vs `permanent_memory.md`, deferred to v3.7.2+). Conflicting branches **freeze**; descendants cascade; siblings stay free. Five resolution paths: auto-thaw on compatible-blocker-done, auto-discard-with-replan on incompatible, user-priority, sequential reorder, full replan.
 
-**How applied:** `pre-dispatch-conflict-check.cjs` runs L1+L2 before T4 dispatch. `post-execute-conflict-rescan.cjs` re-checks frozen tasks against *actual* changes when blockers finish (not just planned scope — the conservative path). `conflict-arbiter` agent adjudicates per `conflict-arbitration-policy.md`. New `frozen` state on plan nodes; F6 failure class for conflict-induced failures.
+**How applied:** `pre-dispatch-conflict-check.cjs` runs L1 before T4 dispatch. `post-execute-conflict-rescan.cjs` re-checks frozen tasks against *actual* changes when blockers finish (not just planned scope — the conservative path). `conflict-arbiter` agent adjudicates per `conflict-arbitration-policy.md`. New `frozen` state on plan nodes; F6 failure class for conflict-induced failures.
 
 **Why you need it:** Parallel agents used to silently clobber each other's work. Now overlap is detected *before* dispatch.
 

@@ -6,7 +6,7 @@
 #   conflicts-scan.sh show <CONFLICT-ID>
 #   conflicts-scan.sh resolve <CONFLICT-ID> <choice>
 #   conflicts-scan.sh history
-#   conflicts-scan.sh check         # invoke L1+L2 detector hook (if present)
+#   conflicts-scan.sh check         # invoke L1 (file-overlap) detector hook (if present)
 #
 # Choice for `resolve`:
 #   accept-proposed | accept-blocker | sequential <which-first> | freeze-both | escalate

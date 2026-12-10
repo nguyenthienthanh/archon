@@ -17,7 +17,7 @@ argument-hint: "<list|show|resolve|history|check> [args]"
 /archon-os:plan-conflicts show <CONFLICT-ID>
 /archon-os:plan-conflicts resolve <CONFLICT-ID> <choice>
 /archon-os:plan-conflicts history
-/archon-os:plan-conflicts check                 # run L1+L2 detector against active.task
+/archon-os:plan-conflicts check                 # run L1 (file-overlap) detector against active.task
 ```
 
 `<choice>`: `accept-proposed | accept-blocker | sequential | freeze-both | escalate`.
@@ -33,7 +33,7 @@ The script:
 - **show** — prints every record matching `conflict_id`.
 - **resolve** — appends a new record with the user's choice + writes `history.jsonl event=conflicts.resolve`. Validates choice against the allowed set.
 - **history** — dumps `conflicts.jsonl` raw.
-- **check** — runs the `conflict-detector` skill for on-demand L1+L2 detection (Tier 1); the `pre-dispatch-conflict-check.cjs` hook performs the same automatically before each dispatch.
+- **check** — runs the `conflict-detector` skill for on-demand L1 (file-overlap) detection (Tier 1); the `pre-dispatch-conflict-check.cjs` hook performs the same automatically before each dispatch.
 
 Full per-choice mutation semantics (accept-proposed discards blocker, sequential sets `depends_on`, freeze-both cascades, etc.) are documented in `rules/workflow/conflict-arbitration-policy.md`.
 
