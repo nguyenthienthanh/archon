@@ -770,7 +770,7 @@ User: "Implement JWT authentication for the API"
 ```
 
 **Script:** `hooks/subagent-init.cjs`
-**Session State:** `hooks/lib/session-state.cjs`
+**Session State:** `hooks/lib/config-utils.cjs` (`readSessionState` / `getSessionTempPath`)
 
 ---
 

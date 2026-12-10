@@ -184,7 +184,7 @@ function readJsonFile(file) {
 /**
  * Fingerprint of everything `isLinterAvailable` looks at: the manifests it
  * parses plus every config file it probes for. Same idiom as
- * project-cache.calculateKeyFilesHash — mtime+size, not content.
+ * project-cache.calculateContentHash — mtime+size, not content.
  */
 function computeProbeHash(cwd = process.cwd()) {
   const watched = new Set(['package.json', 'composer.json']);

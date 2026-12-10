@@ -8,7 +8,6 @@
 
 const path = require('path');
 const cfg = require('../../archon-os/hooks/lib/config-utils.cjs');
-const sessionState = require('../../archon-os/hooks/lib/session-state.cjs');
 
 describe('resolveSessionId (writer key) matches the reader key', () => {
   it('with ARCHON_SESSION_ID unset, resolves to process.ppid', () => {
@@ -21,14 +20,14 @@ describe('resolveSessionId (writer key) matches the reader key', () => {
     }
   });
 
-  it('the writer session-file path equals the reader (session-state) path', () => {
+  it('the writer session-file path equals the reader (ppid-keyed) path', () => {
     const prev = process.env.ARCHON_SESSION_ID;
     delete process.env.ARCHON_SESSION_ID;
     try {
       // Writer computes: getSessionTempPath(resolveSessionId())
       const writerPath = cfg.getSessionTempPath(cfg.resolveSessionId());
-      // Reader hub computes: getSessionTempPath(process.ppid) via getSessionFile()
-      const readerPath = sessionState.getSessionFile();
+      // Readers compute: getSessionTempPath(process.ppid)
+      const readerPath = cfg.getSessionTempPath(process.ppid.toString());
       expect(writerPath).toBe(readerPath);
     } finally {
       if (prev !== undefined) process.env.ARCHON_SESSION_ID = prev;
