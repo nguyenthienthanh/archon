@@ -20,7 +20,7 @@ Token ≥75% → suggest handoff. User says handoff/save → execute. User says 
 
 ## Handoff Flow (user says `handoff`)
 
-1. Run `node "${CLAUDE_PLUGIN_ROOT}/hooks/compact-handoff.cjs" --save --note "<done · next steps · decisions · blockers>"`. The session id comes from `ARCHON_CLAUDE_SESSION_ID` (exported at SessionStart). The note is the part only you know — make it specific.
+1. Run `node "${CLAUDE_PLUGIN_ROOT}/hooks/compact-handoff.cjs" --save --note "<done · next steps · decisions · blockers>"`. The session id comes from `ARCHON_CLAUDE_SESSION_ID` (exported at SessionStart). The note is the part only you know — make it specific. Add one `--tried-failed "<approach> — failed because <exact reason>"` per dead end (the most important part: without it the next session retries it) and one `--not-tried "<approach>"` per open idea. Failed tool calls are added from the transcript automatically.
 2. **Follow the project's plan.** The handoff records the plan tree anchor (`.claude/plans/active.json`, from the project root) and the project's own plan docs (`ROADMAP.md`, `*_PLAN.md`, `docs/*plan*`…). If one of those is the living plan, update it there — don't fork a second plan into the handoff.
 3. **Code project** with an open `/run`: also keep `run-state.json` current (`current_phase`, `next_action`).
    **Non-code project** (no `.git`, no manifest): do **not** create `.claude/logs/runs/` or plan logs — the handoff file is the only state.

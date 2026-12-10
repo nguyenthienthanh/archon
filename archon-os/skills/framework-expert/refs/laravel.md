@@ -1,3 +1,8 @@
+---
+paths:
+  - "**/*.php"
+  - "composer.json"
+---
 > Framework reference: Laravel. Loaded on demand by the framework-expert bundle.
 
 # Laravel Expert — Gotchas & Decisions

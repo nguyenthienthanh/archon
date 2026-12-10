@@ -1,3 +1,8 @@
+---
+paths:
+  - "**/*.{ts,tsx,js,jsx,mdx}"
+  - "next.config.*"
+---
 > Framework reference: Next.js. Loaded on demand by the framework-expert bundle.
 
 # Next.js Expert — Gotchas & Decisions

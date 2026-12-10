@@ -1,3 +1,9 @@
+---
+paths:
+  - "**/*.py"
+  - "pyproject.toml"
+  - "requirements*.txt"
+---
 > Framework reference: Python. Loaded on demand by the framework-expert bundle.
 
 # Python Expert — Gotchas & Decisions

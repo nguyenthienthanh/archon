@@ -810,10 +810,13 @@ User: "Implement JWT authentication for the API"
 **When:**
 - **PreCompact** (`--pre-compact`, trigger `manual` or `auto`) → always saves
 - **Stop** → saves when context usage ≥ `ARCHON_HANDOFF_THRESHOLD` (default 70). Usage comes from `.claude/cache/context-usage.json`, written by `scripts/statusline.sh` (hooks never receive `used_percentage`). Without statusline data it saves only while a run is open.
+- **Stop, token-based /compact suggestion** (ported from ECC `suggest-compact.js`) → reads the newest assistant `usage` in this session's own transcript (input + cache tokens). First at 160K tokens (80% of a 200K window), then every further 60K: saves the handoff (reason `compact-suggest`) and prints a `systemMessage` asking the user to `/compact` at the next logical boundary. `ARCHON_COMPACT_SUGGEST_TOKENS` (0 = off), `ARCHON_COMPACT_SUGGEST_INTERVAL`. State: `.claude/cache/compact-suggest.json`, keyed by session.
 
-**Saves** `.claude/handoffs/<name>.{json,md}`, one per session. `<name>` is the slug of the session title (`/rename` → ai title → `session-<id8>`); a same-title clash with another session gets `-<id8>`. Content: newest open run from `.claude/logs/runs/*/run-state.json` (legacy `workflow-state.json` fallback, code projects only), the project's plan (`plans/active.json` resolved from the project root + plan docs such as `ROADMAP.md`, `*_PLAN.md`, `docs/*plan*`), last 3 user prompts from `transcript_path`, `git diff --name-only HEAD`, context usage. Non-code projects (no `.git`, no manifest) never get run/plan logs. Pruned after 14 days. Silent, non-blocking.
+**Bound to the worktree:** each handoff records `worktree` (real path of the project root). One recorded in another worktree or project is never resumed, listed or shown.
 
-**CLI:** `--save [--note <text>]` (manual `handoff`), `--show <name>`, `--list`.
+**Saves** `.claude/handoffs/<name>.{json,md}`, one per session. `<name>` is the slug of the session title (`/rename` → ai title → `session-<id8>`); a same-title clash with another session gets `-<id8>`. Content: newest open run from `.claude/logs/runs/*/run-state.json` (legacy `workflow-state.json` fallback, code projects only), the project's plan (`plans/active.json` resolved from the project root + plan docs such as `ROADMAP.md`, `*_PLAN.md`, `docs/*plan*`), last 3 user prompts from `transcript_path`, `git diff --name-only HEAD`, context usage, **Tried and failed** (`--tried-failed` notes + tool calls whose result was an error, last 8) and **Not tried yet** (`--not-tried`). Both sections always render; an auto save keeps a manual handoff's notes. Non-code projects (no `.git`, no manifest) never get run/plan logs. Pruned after 14 days. Silent, non-blocking.
+
+**CLI:** `--save [--note <text>] [--tried-failed <text>]… [--not-tried <text>]…` (manual `handoff`), `--show <name>`, `--list`.
 
 **Script:** `hooks/compact-handoff.cjs`
 

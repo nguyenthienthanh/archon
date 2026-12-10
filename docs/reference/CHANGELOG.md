@@ -37,6 +37,33 @@ All notable changes to Archon OS will be documented in this file.
 - Docs: checkpoints are opt-in refs under `refs/archon/checkpoints/`, not branch commits; the
   session-start status-line tip points at `/archon statusline install`.
 
+### Prompt kit (ported from ECC)
+
+- **Token-based `/compact` suggestion.** On Stop, `hooks/compact-handoff.cjs` reads the newest
+  assistant `usage` in the session's own transcript. At 160K tokens, then every 60K more, it saves
+  the handoff and asks the user to `/compact` at the next logical boundary
+  (`ARCHON_COMPACT_SUGGEST_TOKENS`, 0 = off; `ARCHON_COMPACT_SUGGEST_INTERVAL`).
+- **Handoff: "Tried and failed" and "Not tried yet".** `--save --tried-failed "…" --not-tried "…"`
+  (repeatable), plus the tool calls whose result was an error, read from the transcript. An
+  auto save keeps what a manual handoff wrote. Each handoff records its worktree, so one from
+  another worktree or project is never resumed, listed or shown.
+- **`/run` sizing:** when signals disagree, the highest size any signal reaches wins. A change
+  touching auth, input, queries, paths, crypto, secrets or a public contract is at least
+  standard.
+- **Phase 4 ends with a fixed verification report:** build, types, lint, tests, secret scan,
+  diff review, then "Goal met: YES | NO" (`templates/code-review.md`).
+- **`code-reviewer` large diff mode:** reviewers by aspect in parallel → merge by evidence →
+  each blocker through `independent-verifier`. A finding only leaves "blocking" when it is
+  REFUTED.
+- **New agent `build-error-resolver`:** smallest diff to a green build, never touches
+  architecture, no `@ts-ignore` or loosened flags as a fix (16 agents).
+- **Rule 0 (reuse before write)** gains the reuse / extend / compose / write-new decision table.
+- **`agent-detector` model hint** for dispatched subagents: sonnet by default, the session
+  model on the first failed attempt or above 5 files. The session model stays the ceiling.
+- **Stack rules seeded by `/project init` are path-scoped** (`paths:` frontmatter), so Claude
+  Code loads them only when a matching file is touched.
+- Always-loaded listing: 3,807 → 3,778 tokens (`stats.json`).
+
 ## [4.0.0-alpha.7] - 2026-12-09 (Safer gates, 3x fewer hook processes, /run sized before it loads)
 
 ### Security

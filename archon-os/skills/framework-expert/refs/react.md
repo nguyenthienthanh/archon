@@ -1,3 +1,7 @@
+---
+paths:
+  - "**/*.{tsx,jsx,ts,js}"
+---
 > Framework reference: React. Loaded on demand by the framework-expert bundle.
 
 # React Expert — Gotchas & Decisions

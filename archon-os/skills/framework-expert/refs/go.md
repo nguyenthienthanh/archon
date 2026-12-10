@@ -1,3 +1,8 @@
+---
+paths:
+  - "**/*.go"
+  - "go.mod"
+---
 > Framework reference: Go. Loaded on demand by the framework-expert bundle.
 
 # Go Expert — Gotchas & Decisions
