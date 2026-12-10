@@ -68,7 +68,7 @@ describe('collectUniversalLayer', () => {
     expect(sources).toHaveProperty('skills');
     expect(sources).toHaveProperty('agents');
     expect(sources).toHaveProperty('commands');
-    expect(sources).toHaveProperty('claudeMd');
+    expect(sources).toHaveProperty('kernel');
     expect(sources).toHaveProperty('mcpConfig');
   });
 
@@ -127,8 +127,9 @@ describe('collectUniversalLayer', () => {
     expect(Array.isArray(sources.mcpConfig.servers)).toBe(true);
   });
 
-  test('claudeMd is a string (may be empty if CLAUDE.md absent)', () => {
-    expect(typeof sources.claudeMd).toBe('string');
+  test('kernel is read from AGENTS.md (canonical), not the CLAUDE.md bridge', () => {
+    expect(sources.kernelSource).toBe('AGENTS.md');
+    expect(sources.kernel.length).toBeGreaterThan(1000);
   });
 });
 
@@ -312,9 +313,12 @@ describe('buildCursorRules', () => {
     }
   });
 
-  test('MDC frontmatter contains globs key', () => {
-    for (const f of files) {
-      expect(f.content).toContain('globs:');
+  test('agent-tier rules auto-attach by a comma-separated glob list (no brace globs)', () => {
+    const agentRules = files.filter((f) => f.filename.startsWith('archon-os/agent/'));
+    expect(agentRules.length).toBeGreaterThan(0);
+    for (const f of agentRules) {
+      expect(f.content).toMatch(/^globs: \*\*\/\*\.ts,\*\*\/\*\.tsx,/m);
+      expect(f.content).not.toMatch(/^globs:.*\{/m);
     }
   });
 
@@ -352,7 +356,7 @@ describe('buildManifest', () => {
 
   beforeAll(() => {
     sources  = porter.collectUniversalLayer(PLUGIN_ROOT);
-    manifest = porter.buildManifest('codex', sources, ['/tmp/AGENTS.md'], null);
+    manifest = porter.buildManifest('codex', sources, ['AGENTS.md']);
   });
 
   test('manifest.target equals the supplied target', () => {
@@ -367,8 +371,8 @@ describe('buildManifest', () => {
     expect(manifest.sourceVersion).toBe(sources.meta.version);
   });
 
-  test('manifest.generatedAt is null when not supplied', () => {
-    expect(manifest.generatedAt).toBeNull();
+  test('manifest carries no timestamp (output must be reproducible)', () => {
+    expect(manifest).not.toHaveProperty('generatedAt');
   });
 
   test('manifest.counts matches sources.counts', () => {
@@ -379,7 +383,7 @@ describe('buildManifest', () => {
   });
 
   test('manifest.files is the supplied writtenPaths array', () => {
-    expect(manifest.files).toEqual(['/tmp/AGENTS.md']);
+    expect(manifest.files).toEqual(['AGENTS.md']);
   });
 
   test('manifest.nonPortable is a non-empty array', () => {
@@ -400,7 +404,6 @@ describe('writePortBundle: codex', () => {
     tmpDir = mkTmp('port-codex-');
     result = porter.writePortBundle('codex', tmpDir, {
       pluginRoot: PLUGIN_ROOT,
-      generatedAt: null,
     });
   });
 
@@ -441,8 +444,8 @@ describe('writePortBundle: codex', () => {
     expect(manifest.counts.commands).toBeGreaterThan(0);
   });
 
-  test('manifest.generatedAt is null (not supplied)', () => {
-    expect(result.manifest.generatedAt).toBeNull();
+  test('manifest.files are relative to outDir', () => {
+    expect(result.manifest.files).toContain('AGENTS.md');
   });
 });
 
@@ -458,7 +461,6 @@ describe('writePortBundle: copilot', () => {
     tmpDir = mkTmp('port-copilot-');
     result = porter.writePortBundle('copilot', tmpDir, {
       pluginRoot: PLUGIN_ROOT,
-      generatedAt: null,
     });
   });
 
@@ -506,7 +508,6 @@ describe('writePortBundle: cursor', () => {
     tmpDir = mkTmp('port-cursor-');
     result = porter.writePortBundle('cursor', tmpDir, {
       pluginRoot: PLUGIN_ROOT,
-      generatedAt: null,
     });
   });
 
@@ -515,13 +516,13 @@ describe('writePortBundle: cursor', () => {
   test('writes files under .cursor/rules/', () => {
     const rulesDir = path.join(tmpDir, '.cursor', 'rules');
     expect(fs.existsSync(rulesDir)).toBe(true);
-    const files = fs.readdirSync(rulesDir);
+    const files = walk(rulesDir);
     expect(files.length).toBeGreaterThan(0);
   });
 
   test('all cursor files are .mdc', () => {
     const rulesDir = path.join(tmpDir, '.cursor', 'rules');
-    const files = fs.readdirSync(rulesDir);
+    const files = walk(rulesDir);
     for (const f of files) {
       expect(f).toMatch(/\.mdc$/);
     }
@@ -529,7 +530,7 @@ describe('writePortBundle: cursor', () => {
 
   test('MDC files contain alwaysApply frontmatter', () => {
     const rulesDir = path.join(tmpDir, '.cursor', 'rules');
-    const files = fs.readdirSync(rulesDir);
+    const files = walk(rulesDir);
     for (const f of files) {
       const content = fs.readFileSync(path.join(rulesDir, f), 'utf8');
       expect(content).toContain('alwaysApply');
@@ -552,8 +553,7 @@ describe('writePortBundle: dryRun', () => {
       porter.writePortBundle('codex', tmpDir, {
         pluginRoot: PLUGIN_ROOT,
         dryRun:     true,
-        generatedAt: null,
-      });
+        });
       // outDir exists but nothing was written
       const files = fs.readdirSync(tmpDir);
       expect(files.length).toBe(0);
@@ -568,8 +568,7 @@ describe('writePortBundle: dryRun', () => {
       porter.writePortBundle('copilot', tmpDir, {
         pluginRoot: PLUGIN_ROOT,
         dryRun:     true,
-        generatedAt: null,
-      });
+        });
       const files = fs.readdirSync(tmpDir);
       expect(files.length).toBe(0);
     } finally {
@@ -583,8 +582,7 @@ describe('writePortBundle: dryRun', () => {
       porter.writePortBundle('cursor', tmpDir, {
         pluginRoot: PLUGIN_ROOT,
         dryRun:     true,
-        generatedAt: null,
-      });
+        });
       const files = fs.readdirSync(tmpDir);
       expect(files.length).toBe(0);
     } finally {
@@ -598,8 +596,7 @@ describe('writePortBundle: dryRun', () => {
       const { manifest } = porter.writePortBundle('codex', tmpDir, {
         pluginRoot:  PLUGIN_ROOT,
         dryRun:      true,
-        generatedAt: null,
-      });
+        });
       expect(manifest.target).toBe('codex');
       expect(manifest.counts.rules).toBeGreaterThan(0);
     } finally {
@@ -623,6 +620,204 @@ describe('stripFrontmatter', () => {
   test('returns text unchanged when no frontmatter', () => {
     const input = '# Just a heading\n\nBody text.';
     expect(porter.stripFrontmatter(input)).toBe(input);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Wave 6 — "one source, many tools, generated by machine"
+// A tiny plugin on disk, so the porter's output is known line for line.
+// ---------------------------------------------------------------------------
+
+function walk(dir, base = dir) {
+  let out = [];
+  for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+    const p = path.join(dir, e.name);
+    if (e.isDirectory()) out = out.concat(walk(p, base));
+    else out.push(path.relative(base, p));
+  }
+  return out.sort();
+}
+
+function writeFixture(root) {
+  const w = (rel, text) => {
+    fs.mkdirSync(path.dirname(path.join(root, rel)), { recursive: true });
+    fs.writeFileSync(path.join(root, rel), text);
+  };
+  w('.claude-plugin/plugin.json', JSON.stringify({ name: 'fixture-os', version: '9.9.9' }));
+  w('AGENTS.md', '# Fixture OS\n\nKERNEL-TEXT-FROM-AGENTS-MD\n');
+  w('CLAUDE.md', '@AGENTS.md\n');
+  w('.mcp.json', JSON.stringify({ mcpServers: { ctx: { command: 'npx', args: ['ctx'] } } }));
+  w('rules/core/zeta.md', '# Zeta Rule\n\nAlways zeta.\n');
+  w('rules/core/alpha.md', '# Alpha Rule\n\nAlways alpha.\n');
+  w('rules/agent/api.md', '# API Rule\n\nDesign APIs.\n');
+  w('rules/workflow/phase.md', '# Phase Rule\n\nPer phase.\n');
+  w('skills/demo-skill/SKILL.md',
+    '---\nname: demo-skill\ndescription: "Demo skill. Use when testing."\n---\n\n# Demo\n\nSee references/ref.md\n');
+  w('skills/demo-skill/references/ref.md', '# Ref\n\nreference body\n');
+  w('agents/helper.md',
+    '---\nname: helper\ndescription: "Helps with things."\ntools: Read, Grep\ncolor: yellow\neffort: high\n---\n\n# Helper\n\nAgent body.\n');
+  w('commands/go.md', '---\ndescription: Go somewhere\nargument-hint: "<where>"\n---\n\n# /go\n\nGo to $ARGUMENTS.\n');
+}
+
+describe('core instructions come from AGENTS.md, not the CLAUDE.md bridge', () => {
+  let root;
+  beforeAll(() => { root = mkTmp('port-fx-'); writeFixture(root); });
+  afterAll(() => rmTmp(root));
+
+  test('codex AGENTS.md carries the kernel text, not a dangling @AGENTS.md import', () => {
+    const out = porter.buildAgentsMd(porter.collectUniversalLayer(root));
+    expect(out).toContain('KERNEL-TEXT-FROM-AGENTS-MD');
+    expect(out).not.toMatch(/^@AGENTS\.md$/m);
+  });
+
+  test('copilot-instructions.md carries the kernel text', () => {
+    const out = porter.buildCopilotInstructions(porter.collectUniversalLayer(root));
+    expect(out).toContain('KERNEL-TEXT-FROM-AGENTS-MD');
+  });
+});
+
+describe('every generated file says it is generated, and from what', () => {
+  let root;
+  let out;
+  beforeAll(() => {
+    root = mkTmp('port-fx-');
+    out = mkTmp('port-out-');
+    writeFixture(root);
+    for (const t of porter.TARGETS) porter.writePortBundle(t, path.join(out, t), { pluginRoot: root });
+  });
+  afterAll(() => { rmTmp(root); rmTmp(out); });
+
+  test('TARGETS lists copilot, codex, cursor, opencode', () => {
+    expect([...porter.TARGETS].sort()).toEqual(['codex', 'copilot', 'cursor', 'opencode']);
+  });
+
+  test('every non-JSON file contains the GENERATED marker naming the porter and a source path', () => {
+    for (const t of porter.TARGETS) {
+      for (const rel of walk(path.join(out, t))) {
+        if (rel === 'PORT_MANIFEST.json') continue;
+        const text = fs.readFileSync(path.join(out, t, rel), 'utf8');
+        expect({ rel, ok: /GENERATED by archon-os\/scripts\/port-plugin\.cjs/.test(text) }).toEqual({ rel, ok: true });
+        expect({ rel, ok: /from fixture-os v9\.9\.9: \S+/.test(text) }).toEqual({ rel, ok: true });
+      }
+    }
+  });
+
+  test('the header sits after YAML frontmatter, so frontmatter stays first', () => {
+    const mdc = fs.readFileSync(path.join(out, 'cursor', '.cursor/rules/archon-os/core/alpha.mdc'), 'utf8');
+    expect(mdc.startsWith('---\n')).toBe(true);
+    const skill = fs.readFileSync(path.join(out, 'codex', '.agents/skills/demo-skill/SKILL.md'), 'utf8');
+    expect(skill.startsWith('---\nname: demo-skill\n')).toBe(true);
+  });
+
+  test('PORT_MANIFEST.json names its generator and lists relative paths only', () => {
+    const m = JSON.parse(fs.readFileSync(path.join(out, 'codex', 'PORT_MANIFEST.json'), 'utf8'));
+    expect(m.generatedBy).toMatch(/archon-os\/scripts\/port-plugin\.cjs/);
+    expect(m).not.toHaveProperty('generatedAt');
+    for (const f of m.files) expect(path.isAbsolute(f)).toBe(false);
+    expect(m.files).toEqual(walk(path.join(out, 'codex')).filter((f) => f !== 'PORT_MANIFEST.json'));
+  });
+
+  test('cursor: one .mdc per rule; core always applies, workflow is agent-requested (no globs)', () => {
+    const core = fs.readFileSync(path.join(out, 'cursor', '.cursor/rules/archon-os/core/zeta.mdc'), 'utf8');
+    expect(core).toMatch(/^alwaysApply: true$/m);
+    const wf = fs.readFileSync(path.join(out, 'cursor', '.cursor/rules/archon-os/workflow/phase.mdc'), 'utf8');
+    expect(wf).toMatch(/^alwaysApply: false$/m);
+    expect(wf).not.toMatch(/^globs:/m);
+    expect(wf).toMatch(/^description: "Phase Rule"$/m);
+  });
+
+  test('codex: skills are real skill folders under .agents/skills, reference files included', () => {
+    expect(fs.existsSync(path.join(out, 'codex', '.agents/skills/demo-skill/references/ref.md'))).toBe(true);
+  });
+
+  test('opencode: AGENTS.md + .opencode/{skills,agents,commands}', () => {
+    const files = walk(path.join(out, 'opencode'));
+    expect(files).toEqual(expect.arrayContaining([
+      'AGENTS.md',
+      '.opencode/skills/demo-skill/SKILL.md',
+      '.opencode/skills/demo-skill/references/ref.md',
+      '.opencode/agents/helper.md',
+      '.opencode/commands/go.md',
+    ]));
+  });
+
+  test('opencode agent: Claude-only frontmatter dropped, mode: subagent, description kept', () => {
+    const a = fs.readFileSync(path.join(out, 'opencode', '.opencode/agents/helper.md'), 'utf8');
+    expect(a.startsWith('---\ndescription: "Helps with things."\nmode: subagent\n---\n')).toBe(true);
+    expect(a).not.toMatch(/^tools:|^color:|^effort:/m);
+    expect(a).toContain('Agent body.');
+  });
+
+  test('opencode command: description frontmatter, $ARGUMENTS body kept', () => {
+    const c = fs.readFileSync(path.join(out, 'opencode', '.opencode/commands/go.md'), 'utf8');
+    expect(c.startsWith('---\ndescription: "Go somewhere"\n---\n')).toBe(true);
+    expect(c).toContain('Go to $ARGUMENTS.');
+  });
+});
+
+describe('--check: determinism, format validity, drift', () => {
+  const CLI = path.join(__dirname, '..', 'port-plugin.cjs');
+  const { spawnSync } = require('node:child_process');
+  let root;
+  beforeAll(() => { root = mkTmp('port-fx-'); writeFixture(root); });
+  afterAll(() => rmTmp(root));
+
+  test('checkPort on the fixture reports no problems for every target', () => {
+    const r = porter.checkPort(porter.TARGETS, { pluginRoot: root });
+    expect(r.problems).toEqual([]);
+    expect(r.ok).toBe(true);
+  });
+
+  test('CLI `all --check --plugin-root <fixture>` exits 0', () => {
+    const r = spawnSync(process.execPath, [CLI, 'all', '--check', '--plugin-root', root], { encoding: 'utf8' });
+    expect(r.stderr).toBe('');
+    expect(r.status).toBe(0);
+  });
+
+  test('CLI --check exits 1 when a committed port has drifted from the source', () => {
+    const out = mkTmp('port-committed-');
+    try {
+      porter.writePortBundle('codex', out, { pluginRoot: root });
+      fs.appendFileSync(path.join(out, 'AGENTS.md'), '\nhand edit\n');
+      const r = spawnSync(process.execPath, [CLI, 'codex', '--check', '--plugin-root', root, '--out', out], { encoding: 'utf8' });
+      expect(r.status).toBe(1);
+      expect(r.stderr).toMatch(/AGENTS\.md/);
+    } finally { rmTmp(out); }
+  });
+
+  test('--check against a committed port flags a stale extra file', () => {
+    const out = mkTmp('port-committed-');
+    try {
+      porter.writePortBundle('codex', out, { pluginRoot: root });
+      fs.writeFileSync(path.join(out, 'stale.md'), 'left behind');
+      const r = porter.checkPort(['codex'], { pluginRoot: root, against: out });
+      expect(r.ok).toBe(false);
+      expect(r.problems.join('\n')).toMatch(/stale\.md/);
+    } finally { rmTmp(out); }
+  });
+
+  test('validateBundle flags a skill whose name does not match its folder', () => {
+    const out = mkTmp('port-bad-');
+    try {
+      porter.writePortBundle('codex', out, { pluginRoot: root });
+      const p = path.join(out, '.agents/skills/demo-skill/SKILL.md');
+      fs.writeFileSync(p, fs.readFileSync(p, 'utf8').replace('name: demo-skill', 'name: Other_Name'));
+      expect(porter.validateBundle('codex', out).join('\n')).toMatch(/demo-skill/);
+    } finally { rmTmp(out); }
+  });
+
+  test('validateBundle flags a codex AGENTS.md over the 32 KiB default project_doc_max_bytes', () => {
+    const out = mkTmp('port-big-');
+    try {
+      porter.writePortBundle('codex', out, { pluginRoot: root });
+      fs.appendFileSync(path.join(out, 'AGENTS.md'), 'x'.repeat(33 * 1024));
+      expect(porter.validateBundle('codex', out).join('\n')).toMatch(/32 KiB|32768/);
+    } finally { rmTmp(out); }
+  });
+
+  test('the real plugin passes --check for every target', () => {
+    const r = porter.checkPort(porter.TARGETS, { pluginRoot: PLUGIN_ROOT });
+    expect(r.problems).toEqual([]);
   });
 });
 
