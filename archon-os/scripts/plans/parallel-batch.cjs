@@ -8,7 +8,7 @@
  * worktree + branch per task, then merges them back. Verb: `/archon-os:plan parallel`.
  *
  *   parallel-batch.cjs [--max N] [--test-cmd CMD] [--dry-run] [--plans-dir P]
- *   parallel-batch.cjs --collect [--dry-run] [--plans-dir P]
+ *   parallel-batch.cjs --collect [--trust-plan-commands | --test-cmd CMD] [--dry-run] [--plans-dir P]
  *
  * SELECT (default). A task joins the batch only when ALL hold, checked in this
  * order (the first failing one is the reason printed for a SKIP):
@@ -31,18 +31,31 @@
  * members for --collect. active.json#task is left alone: a batch has no single
  * active task.
  *
- * COLLECT. For each member, in dependency order: skip it (PENDING) while its
- * worktree is dirty or its branch has no commits; refuse it (OUT-OF-SCOPE) and
- * record a conflicts.jsonl entry for conflict-arbiter when the branch touched a
- * file outside its artifacts; otherwise `git merge --no-ff --no-commit`, run its
- * test command on the merged tree, and commit — or `git merge --abort` and STOP
- * on a merge conflict or failing tests. A merged member is marked done through
- * complete-task.sh, its worktree removed and its branch deleted (both without
- * --force). Nothing here forces, resets or rewrites history.
+ * Every SELECT line (and the handoff) shows the member's test command verbatim:
+ * it runs through a shell at --collect.
+ *
+ * COLLECT. Runs a plan-supplied test command only with --trust-plan-commands
+ * (the caller showed the commands to the user and they approved) or with an
+ * explicit --test-cmd, which replaces them; otherwise it stops (exit 7) and
+ * lists the commands. The main checkout must have no tracked changes outside
+ * the plan tree and no merge in progress. For each member, in dependency order:
+ * skip it (PENDING) while its worktree is dirty or its branch has no commits;
+ * refuse it (OUT-OF-SCOPE) and record a conflicts.jsonl entry for
+ * conflict-arbiter when the branch touched a file outside its artifacts (rename
+ * detection off, so a moved file's source path counts); refuse it (REFUSED) when
+ * it introduces a symlink or gitlink at any path; otherwise
+ * `git merge --no-ff --no-commit`, run the test command on the merged tree, and
+ * commit — or `git merge --abort` and STOP on a merge conflict or failing tests.
+ * If the abort itself fails (e.g. the test command edited a merged file), it
+ * prints ABORT-FAILED and exits 8: main is mid-merge and needs a manual look.
+ * A merged member is marked done through complete-task.sh, its worktree removed
+ * and its branch deleted (both without --force). Nothing here forces, resets or
+ * rewrites history.
  *
  * Exit codes: 0 ok · 2 nothing selectable · 3 merge conflict (stopped) ·
  *             4 tests failed (stopped) · 5 bad input / precondition ·
- *             6 merged but plan bookkeeping failed (stopped)
+ *             6 merged but plan bookkeeping failed (stopped) ·
+ *             7 plan test commands not approved · 8 merge abort failed (main mid-merge)
  */
 
 const fs = require('node:fs');
@@ -62,7 +75,7 @@ class Stop extends Error {
 }
 
 function parseArgs(argv) {
-    const out = { collect: false, dryRun: false, max: DEFAULT_MAX, testCmd: '', plansDir: '' };
+    const out = { collect: false, dryRun: false, max: DEFAULT_MAX, testCmd: '', plansDir: '', trustPlanCommands: false };
     for (let i = 0; i < argv.length; i++) {
         const a = argv[i];
         const val = () => {
@@ -70,6 +83,7 @@ function parseArgs(argv) {
             return argv[++i];
         };
         if (a === '--collect') out.collect = true;
+        else if (a === '--trust-plan-commands') out.trustPlanCommands = true;
         else if (a === '--dry-run') out.dryRun = true;
         else if (a === '--max') {
             out.max = Number(val());
@@ -190,7 +204,9 @@ function selectBatch({ plans, max, testCmd }) {
 
 function printSelection({ story, selected, skipped, notes }, { max, base }) {
     const out = [`parallel batch — story ${story}, base ${base}, max ${max}`];
-    for (const s of selected) out.push(`SELECT  ${s.id}  ${s.intent}  [${s.artifacts.join(', ')}]`);
+    // The test command runs through a shell at --collect: show it verbatim here,
+    // where the user approves the batch.
+    for (const s of selected) out.push(`SELECT  ${s.id}  ${s.intent}  [${s.artifacts.join(', ')}]  test: \`${s.test}\``);
     for (const s of skipped) out.push(`SKIP    ${s.id}  ${s.reason}`);
     for (const n of notes) out.push(`NOTE    ${n}`);
     console.log(out.join('\n'));
@@ -308,7 +324,8 @@ function createBatch(opts, plans) {
     for (const m of made) console.log(`CREATED ${m.id}  ${m.worktree}  handoff ${handoffPath(plans, m.id)}`);
     if (made.length) {
         console.log(`\nNext: spawn one Agent per handoff, all in one message, cwd = its worktree;`);
-        console.log('when they have committed, run /archon-os:plan parallel --collect.');
+        console.log('when they have committed, run /archon-os:plan parallel --collect --trust-plan-commands');
+        console.log('(only after the user approved each `test:` command above; --collect runs them through a shell).');
     }
     return made.length ? 0 : 2;
 }
@@ -362,53 +379,118 @@ function flagOutOfScope({ plans, id, files, members }) {
     return conflictId;
 }
 
+// Every path the branch changed, with its new mode. --no-renames: rename
+// detection reports `git mv secret.js src/new.js` as src/new.js alone, hiding
+// the deletion of secret.js from the scope check. -z: paths verbatim, unquoted.
+function changedEntries(base, branch, repoRoot) {
+    const r = run('git', ['diff', '--raw', '--no-renames', '-z', base, branch], repoRoot);
+    if (r.status !== 0) throw new Stop(5, `git diff ${base} ${branch} failed: ${(r.stderr || '').trim()}`);
+    const parts = (r.stdout || '').split('\0');
+    const out = [];
+    for (let i = 0; i + 1 < parts.length; i += 2) {
+        const meta = parts[i].replace(/^\n/, '');
+        if (!meta.startsWith(':')) break;
+        out.push({ newMode: meta.slice(1).split(' ')[1], path: parts[i + 1] });
+    }
+    return out;
+}
+
+// A symlink can point the merged tree (and the test command) anywhere; a
+// gitlink pulls in a commit nobody reviewed. Neither is allowed at any path.
+const FORBIDDEN_MODES = { 120000: 'symlink', 160000: 'gitlink' };
+
+// Tracked changes in the main checkout would be mixed into the merge commit, and
+// make `git merge --abort` fail or discard them. The plan tree is excluded: the
+// batch's own bookkeeping (complete-task.sh, batch.json) writes there.
+function assertMainClean(repoRoot, plans) {
+    if (git(['rev-parse', '--verify', '--quiet', 'MERGE_HEAD'], repoRoot).ok) {
+        throw new Stop(5, 'a merge is already in progress in the main checkout — finish or abort it first');
+    }
+    const rel = path.relative(repoRoot, plans);
+    const spec = rel && !rel.startsWith('..') ? ['--', '.', `:(exclude)${rel}`] : [];
+    const dirty = git(['status', '--porcelain', '--untracked-files=no', ...spec], repoRoot).out;
+    if (dirty) {
+        throw new Stop(5, `main checkout has uncommitted changes — commit or stash them first:\n${dirty}`);
+    }
+}
+
+// True only when the abort really happened and no merge is left in progress.
+function abortMerge(repoRoot) {
+    const ab = git(['merge', '--abort'], repoRoot);
+    return ab.ok && !git(['rev-parse', '--verify', '--quiet', 'MERGE_HEAD'], repoRoot).ok;
+}
+
+const ABORT_FAILED = 8;
+function abortFailed(id, why) {
+    console.log(`ABORT-FAILED ${id}  ${why}; git merge --abort failed — main is mid-merge. Run git merge --abort manually (check git status first); stopped.`);
+    return ABORT_FAILED;
+}
+
 function collect(opts, plans) {
     const repoRoot = mustGit(['rev-parse', '--show-toplevel'], process.cwd());
     const manifest = loadManifest(plans);
     const ids = Object.keys(manifest.members);
     if (ids.length === 0) { console.log('nothing to collect — no open parallel batch'); return 0; }
-    if (git(['rev-parse', '--verify', '--quiet', 'MERGE_HEAD'], repoRoot).ok) {
-        throw new Stop(5, 'a merge is already in progress in the main checkout — finish or abort it first');
+
+    if (!opts.dryRun) {
+        // A plan-supplied command runs through a shell. It was printed at batch
+        // creation; it still runs only when the caller says it was approved.
+        if (!opts.testCmd && !opts.trustPlanCommands) {
+            const cmds = ids.map((id) => `  ${id}: \`${manifest.members[id].test_command}\``).join('\n');
+            throw new Stop(7, `--collect runs each member's test_command from the plan through a shell:\n${cmds}\n`
+                + 'Show these to the user; once approved, re-run with --trust-plan-commands, or pass --test-cmd CMD to run your own command instead.');
+        }
+        assertMainClean(repoRoot, plans);
     }
 
     let merged = 0;
     for (const id of dependencyOrder(manifest.members)) {
         const m = manifest.members[id];
+        const testCmd = opts.testCmd || m.test_command;
         if (!fs.existsSync(m.worktree)) { console.log(`MISSING ${id}  worktree ${m.worktree} is gone`); continue; }
         if (git(['status', '--porcelain'], m.worktree).out) { console.log(`PENDING ${id}  uncommitted changes in the worktree`); continue; }
         if (mustGit(['rev-list', '--count', `${m.base}..${m.branch}`], repoRoot) === '0') {
             console.log(`PENDING ${id}  no commits on ${m.branch} yet`); continue;
         }
 
-        const changed = lines(mustGit(['diff', '--name-only', m.base, m.branch], repoRoot));
+        const entries = changedEntries(m.base, m.branch, repoRoot);
+        const changed = entries.map((e) => e.path);
         const outside = changed.filter((f) => !m.allowed.includes(f));
         if (outside.length) {
             const cid = opts.dryRun ? null : flagOutOfScope({ plans, id, files: outside, members: manifest.members });
             console.log(`OUT-OF-SCOPE ${id}  touched ${outside.join(', ')} — not merged${cid ? `; ${cid} recorded for conflict-arbiter` : ''}`);
             continue;
         }
-        if (opts.dryRun) { console.log(`READY   ${id}  ${changed.join(', ')}`); continue; }
+        const special = entries.filter((e) => FORBIDDEN_MODES[e.newMode]);
+        if (special.length) {
+            console.log(`REFUSED ${id}  introduces ${special.map((e) => `a ${FORBIDDEN_MODES[e.newMode]} at ${e.path}`).join(', ')} — not merged`);
+            continue;
+        }
+        if (opts.dryRun) { console.log(`READY   ${id}  ${changed.join(', ')}  test: \`${testCmd}\``); continue; }
 
+        // Re-checked per member: a previous member's test command may have left edits behind.
+        assertMainClean(repoRoot, plans);
         const mergeMsg = `merge ${m.branch}: ${m.intent || id}`;
         const mg = git(['merge', '--no-ff', '--no-commit', m.branch], repoRoot);
         if (!mg.ok) {
             const conflicted = lines(git(['diff', '--name-only', '--diff-filter=U'], repoRoot).out);
-            git(['merge', '--abort'], repoRoot);
-            console.log(`CONFLICT ${id}  ${conflicted.join(', ') || mg.err} — merge aborted; stopped. Resolve on ${m.branch} (or ask conflict-arbiter), then collect again.`);
+            const what = conflicted.join(', ') || mg.err;
+            if (!abortMerge(repoRoot)) return abortFailed(id, `merge conflict on ${what}`);
+            console.log(`CONFLICT ${id}  ${what} — merge aborted; stopped. Resolve on ${m.branch} (or ask conflict-arbiter), then collect again.`);
             return 3;
         }
 
-        const t = spawnSync(m.test_command, { cwd: repoRoot, shell: true, encoding: 'utf8' });
+        const t = spawnSync(testCmd, { cwd: repoRoot, shell: true, encoding: 'utf8' });
         if (t.status !== 0) {
-            git(['merge', '--abort'], repoRoot);
             const tail = lines(`${t.stdout || ''}\n${t.stderr || ''}`).slice(-5).join(' | ');
-            console.log(`TESTS-FAILED ${id}  \`${m.test_command}\` exit ${t.status} on the merged tree — merge aborted; stopped.${tail ? ` ${tail}` : ''}`);
+            if (!abortMerge(repoRoot)) return abortFailed(id, `\`${testCmd}\` exit ${t.status} on the merged tree`);
+            console.log(`TESTS-FAILED ${id}  \`${testCmd}\` exit ${t.status} on the merged tree — merge aborted; stopped.${tail ? ` ${tail}` : ''}`);
             return 4;
         }
 
         const ci = git(['commit', '--no-edit', '-q', '-m', mergeMsg], repoRoot);
         if (!ci.ok) {
-            git(['merge', '--abort'], repoRoot);
+            if (!abortMerge(repoRoot)) return abortFailed(id, `merge commit failed: ${ci.err}`);
             console.log(`CONFLICT ${id}  merge commit failed: ${ci.err} — merge aborted; stopped.`);
             return 3;
         }

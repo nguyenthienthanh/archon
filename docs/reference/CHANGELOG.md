@@ -57,6 +57,22 @@ All notable changes to Archon OS will be documented in this file.
   `/archon-os:plan next`. New `complete-task.sh` marks an `active` task `done` the same way.
   `check-l1-files.sh --list-artifacts <file>` exposes the one `artifacts:` parser.
 - `parallel` is deliberately not a bare-word verb: it creates worktrees and branches.
+- **`--collect` scope check sees renames, symlinks and gitlinks.** It used `git diff --name-only`,
+  whose rename detection reported `git mv secret.js src/new.js` as `src/new.js` alone, so a branch
+  could delete a file it did not own. Now `git diff --raw --no-renames -z`; a branch that adds a
+  symlink (120000) or gitlink (160000) at any path is `REFUSED`. Tests: `a rename cannot hide…`,
+  `refuses a branch that introduces a symlink…` / `…a gitlink…`.
+- **`--collect` needs a clean main and never claims an abort that failed.** Tracked changes outside
+  the plan tree (staged or not) or an in-progress merge stop it before merging (exit 5). A test
+  command that edited a merged file made `git merge --abort` fail while the script printed "merge
+  aborted"; now it prints `ABORT-FAILED … main is mid-merge` and exits 8. Tests: `refuses to
+  collect into a main checkout with tracked changes`, `a failing test that edited the merged tree…`.
+- **Plan test commands are shown and approved before they run.** `test_command:` from the plan
+  runs through a shell. Every `SELECT` line (and the handoff) prints it; `--collect` runs it only
+  with `--trust-plan-commands`, else exits 7 listing the commands (`--test-cmd CMD` runs a
+  caller-supplied command instead). The skill and `commands/plan.md` tell the main session to show
+  the commands to the user before passing the flag. Tests: `shows each test command on SELECT…`,
+  `will not run plan-supplied test commands on --collect without approval`.
 
 ### Cross-tool porter: generated, checked, OpenCode added (wave: porter)
 

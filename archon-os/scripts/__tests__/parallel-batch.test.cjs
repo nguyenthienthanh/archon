@@ -217,7 +217,7 @@ describe('collect', () => {
         batch();
         commitIn('TASK-00001', 'src/a.js', 'module.exports = 10;\n');
 
-        const r = batch(['--collect']);
+        const r = batch(['--collect', '--trust-plan-commands']);
         expect(r.status).toBe(0);
         expect(r.stdout).toMatch(/MERGED\s+TASK-00001/);
         expect(r.stdout).toMatch(/PENDING\s+TASK-00002\s+.*no commits/);
@@ -236,7 +236,7 @@ describe('collect', () => {
     it('does not merge a member with uncommitted work', () => {
         batch();
         fs.writeFileSync(path.join(wt('TASK-00001'), 'src/a.js'), 'dirty\n');
-        const r = batch(['--collect']);
+        const r = batch(['--collect', '--trust-plan-commands']);
         expect(r.stdout).toMatch(/PENDING\s+TASK-00001\s+.*uncommitted/);
         expect(read('src/a.js')).toBe('module.exports = 1;\n');
     });
@@ -245,7 +245,7 @@ describe('collect', () => {
         batch();
         commitIn('TASK-00002', 'src/c.js', 'module.exports = 30;\n');
 
-        const r = batch(['--collect']);
+        const r = batch(['--collect', '--trust-plan-commands']);
         expect(r.stdout).toMatch(/OUT-OF-SCOPE\s+TASK-00002\s+.*src\/c\.js/);
         expect(read('src/c.js')).toBe('module.exports = 3;\n');
         expect(statusOf('TASK-00002')).toBe('active');
@@ -264,7 +264,7 @@ describe('collect', () => {
         const head = git(['rev-parse', 'HEAD']);
         commitIn('TASK-00001', 'src/a.js', 'module.exports = 10;\n');
 
-        const r = batch(['--collect']);
+        const r = batch(['--collect', '--trust-plan-commands']);
         expect(r.status).not.toBe(0);
         expect(r.stdout).toMatch(/TESTS-FAILED\s+TASK-00001/);
         expect(git(['rev-parse', 'HEAD'])).toBe(head);
@@ -282,7 +282,7 @@ describe('collect', () => {
         git(['commit', '-qam', 'main edit']);
         const head = git(['rev-parse', 'HEAD']);
 
-        const r = batch(['--collect']);
+        const r = batch(['--collect', '--trust-plan-commands']);
         expect(r.status).not.toBe(0);
         expect(r.stdout).toMatch(/CONFLICT\s+TASK-00001\s+.*src\/a\.js/);
         // stopped: the next member was not merged either
@@ -290,6 +290,102 @@ describe('collect', () => {
         expect(git(['rev-parse', 'HEAD'])).toBe(head);
         expect(git(['status', '--porcelain'])).toBe('');
         expect(fs.existsSync(wt('TASK-00001'))).toBe(true);
+    });
+
+    it('a rename cannot hide the deleted source path from the scope check', () => {
+        task('TASK-00002', { artifacts: ['src/new.js'] });
+        batch();
+        git(['mv', 'src/c.js', 'src/new.js'], wt('TASK-00002'));
+        git(['commit', '-q', '-m', 'rename'], wt('TASK-00002'));
+
+        const r = batch(['--collect', '--trust-plan-commands']);
+        expect(r.stdout).toMatch(/OUT-OF-SCOPE\s+TASK-00002\s+.*src\/c\.js/);
+        expect(r.stdout).not.toMatch(/MERGED\s+TASK-00002/);
+        expect(read('src/c.js')).toBe('module.exports = 3;\n');
+    });
+
+    it('refuses a branch that introduces a symlink, even at an allowed path', () => {
+        batch();
+        fs.rmSync(path.join(wt('TASK-00001'), 'src/a.js'));
+        fs.symlinkSync('/etc/passwd', path.join(wt('TASK-00001'), 'src/a.js'));
+        git(['add', '-A'], wt('TASK-00001'));
+        git(['commit', '-q', '-m', 'link'], wt('TASK-00001'));
+
+        const r = batch(['--collect', '--trust-plan-commands']);
+        expect(r.stdout).toMatch(/REFUSED\s+TASK-00001\s+.*symlink.*src\/a\.js/);
+        expect(fs.lstatSync(path.join(repo, 'src/a.js')).isSymbolicLink()).toBe(false);
+        expect(statusOf('TASK-00001')).toBe('active');
+    });
+
+    it('refuses a branch that introduces a gitlink (submodule entry)', () => {
+        batch();
+        const sha = git(['rev-parse', 'HEAD'], wt('TASK-00001'));
+        git(['rm', '-q', '--cached', 'src/a.js'], wt('TASK-00001'));
+        git(['update-index', '--add', '--cacheinfo', `160000,${sha},src/a.js`], wt('TASK-00001'));
+        git(['commit', '-q', '-m', 'gitlink'], wt('TASK-00001'));
+        fs.rmSync(path.join(wt('TASK-00001'), 'src/a.js'));
+        fs.mkdirSync(path.join(wt('TASK-00001'), 'src/a.js'));
+
+        const r = batch(['--collect', '--trust-plan-commands']);
+        expect(r.stdout).toMatch(/REFUSED\s+TASK-00001\s+.*gitlink.*src\/a\.js/);
+        expect(read('src/a.js')).toBe('module.exports = 1;\n');
+    });
+
+    it('refuses to collect into a main checkout with tracked changes', () => {
+        batch();
+        commitIn('TASK-00001', 'src/a.js', 'module.exports = 10;\n');
+        write('src/c.js', 'local edit\n');
+        let r = batch(['--collect', '--trust-plan-commands']);
+        expect(r.status).toBe(5);
+        expect(r.stderr).toMatch(/main checkout has uncommitted changes/);
+        expect(statusOf('TASK-00001')).toBe('active');
+
+        git(['add', 'src/c.js']);
+        r = batch(['--collect', '--trust-plan-commands']);
+        expect(r.status).toBe(5);
+        expect(read('src/a.js')).toBe('module.exports = 1;\n');
+    });
+
+    it('a failing test that edited the merged tree is reported honestly, never as "merge aborted"', () => {
+        task('TASK-00001', { artifacts: ['src/a.js'], test: '"echo x >> src/a.js; exit 1"' });
+        batch();
+        commitIn('TASK-00001', 'src/a.js', 'module.exports = 10;\n');
+
+        const r = batch(['--collect', '--trust-plan-commands']);
+        const midMerge = spawnSync('git', ['rev-parse', '-q', '--verify', 'MERGE_HEAD'], { cwd: repo, env: ENV }).status === 0;
+        if (midMerge) {
+            expect(r.status).toBe(8);
+            expect(r.stdout).toMatch(/ABORT-FAILED\s+TASK-00001\s+.*git merge --abort/);
+            expect(r.stdout).not.toMatch(/merge aborted/);
+        } else {
+            expect(r.status).toBe(4);
+            expect(git(['status', '--porcelain', '--untracked-files=no'])).toBe('');
+        }
+    });
+
+    it('shows each test command on SELECT and in the batch', () => {
+        task('TASK-00001', { artifacts: ['src/a.js'], test: '"npm test -- a"' });
+        const r = batch(['--dry-run']);
+        expect(r.stdout).toMatch(/SELECT\s+TASK-00001\s+.*test: `npm test -- a`/);
+    });
+
+    it('will not run plan-supplied test commands on --collect without approval', () => {
+        task('TASK-00001', { artifacts: ['src/a.js'], test: '"touch ran-plan-cmd"' });
+        batch();
+        commitIn('TASK-00001', 'src/a.js', 'module.exports = 10;\n');
+
+        let r = batch(['--collect']);
+        expect(r.status).toBe(7);
+        expect(r.stderr).toMatch(/TASK-00001: `touch ran-plan-cmd`/);
+        expect(r.stderr).toMatch(/--trust-plan-commands/);
+        expect(fs.existsSync(path.join(repo, 'ran-plan-cmd'))).toBe(false);
+        expect(read('src/a.js')).toBe('module.exports = 1;\n');
+
+        // An explicit --test-cmd replaces the plan's command.
+        r = batch(['--collect', '--test-cmd', 'true']);
+        expect(r.status).toBe(0);
+        expect(r.stdout).toMatch(/MERGED\s+TASK-00001/);
+        expect(fs.existsSync(path.join(repo, 'ran-plan-cmd'))).toBe(false);
     });
 
     it('--collect --dry-run reports without merging', () => {

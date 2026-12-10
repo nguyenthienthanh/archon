@@ -154,7 +154,9 @@ only the main-session protocol.
 
 1. `node "${CLAUDE_PLUGIN_ROOT}/scripts/plans/parallel-batch.cjs" --dry-run [--max N]` —
    show the user the `SELECT` / `SKIP` lines (every skipped task says why). Stop here
-   if nothing is selectable.
+   if nothing is selectable. Each `SELECT` line ends in `test: \`<cmd>\`` — the
+   member's `test_command` from the plan, which `--collect` runs **through a shell**.
+   Show those commands to the user verbatim and get an explicit OK for them.
 2. Same command without `--dry-run` — creates `.claude/worktrees/plan-<ID>` on branch
    `plan/<ID>` per member, claims each through `next-task.sh --task <ID> --no-active`,
    and writes `<plans>/parallel/<ID>.handoff.md`.
@@ -162,12 +164,18 @@ only the main-session protocol.
    concurrently). No `isolation` option — the worktree already exists. Prompt:
    `Your working directory is <worktree>; cd there first and work only there. Read
    <handoff> and follow it.` Pick the agent from the task's `agent:` field.
-4. When the agents report back: `… parallel-batch.cjs --collect`. It merges finished
-   members in dependency order and prints `MERGED` / `PENDING` / `OUT-OF-SCOPE` /
-   `CONFLICT` / `TESTS-FAILED` per member. On `OUT-OF-SCOPE` hand the recorded
-   `CONFLICT-NNNNN` to the `conflict-arbiter` agent. On `CONFLICT` or `TESTS-FAILED`
-   it has already aborted the merge and stopped — fix on the member's branch, then
-   collect again. Never resolve by force.
+4. When the agents report back: `… parallel-batch.cjs --collect --trust-plan-commands`
+   — pass that flag **only** if the user approved the test commands shown in step 1
+   (without it, `--collect` exits 7 and lists them again; `--test-cmd CMD` instead runs
+   a command the user gave for every member). The main checkout must have no
+   uncommitted tracked changes. It merges finished members in dependency order and
+   prints `MERGED` / `PENDING` / `OUT-OF-SCOPE` / `REFUSED` / `CONFLICT` /
+   `TESTS-FAILED` / `ABORT-FAILED` per member. On `OUT-OF-SCOPE` hand the recorded
+   `CONFLICT-NNNNN` to the `conflict-arbiter` agent. `REFUSED` = the branch adds a
+   symlink or gitlink; tell the user. On `CONFLICT` or `TESTS-FAILED` it has already
+   aborted the merge and stopped — fix on the member's branch, then collect again.
+   On `ABORT-FAILED` (exit 8) main is still mid-merge: show the user `git status` and
+   let them decide. Never resolve by force.
 
 `parallel` is not a bare-word verb (`hooks/bare-word-router.cjs` does not route it):
 it creates worktrees and branches, so it runs only when typed after `/archon-os:plan`.
