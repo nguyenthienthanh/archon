@@ -118,7 +118,11 @@
  *     a hook leaks a live handle, so a leak cannot wedge the user's tool call;
  *   - a second one (lib/safe-stdin.cjs installHookWatchdog) exits 0 when the
  *     process that started us dies, or at ARCHON_HOOK_DEADLINE_MS;
- *   - stdin is read once, capped at 1 MB: over it, the chain exits 0 silently.
+ *   - stdin is read once, capped at 1 MB (ARCHON_HOOK_INPUT_MAX_BYTES): over
+ *     it, the chain exits 0 silently — unless it holds an enabled fail-closed
+ *     gate ("failClosed" in hook-profiles.json), in which case the call is
+ *     blocked (exit 2, reason on stderr): a gate that could not read the input
+ *     never waves it through.
  *
  * WHICH HOOKS RUN
  * ---------------

@@ -157,6 +157,10 @@ All notable changes to Archon OS will be documented in this file.
   that a chain holding an enabled fail-closed gate (scout-block, pre-flight-validate,
   research-write-guard, mcp-call-gate; `failClosed` in `hook-profiles.json`) blocks the call with
   exit 2, so an oversized Write can never skip the safety checks.
+- **Disabling a security gate is no longer silent.** When `ARCHON_DISABLED_HOOKS` switches off a
+  hook marked `failClosed` (scout-block, pre-flight-validate, research-write-guard,
+  mcp-call-gate), one stderr line per hook invocation says so. `dispatch.cjs`'s header now
+  describes the oversized-input block for fail-closed chains instead of "exits 0 silently".
 - **Watchdog:** a hook process exits 0 within ~2 s of the Claude Code process that started it
   dying, or at `ARCHON_HOOK_DEADLINE_MS` (default 10 min).
 - **token-tracker** tells the model (as `additionalContext`, once per session each) when the same

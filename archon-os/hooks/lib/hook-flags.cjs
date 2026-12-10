@@ -16,7 +16,9 @@
  *
  * Idea and semantics from ECC's scripts/lib/hook-flags.js (ECC_HOOK_PROFILE /
  * ECC_DISABLED_HOOKS). An id with no entry runs under standard and strict.
- * Pure: no stdin, no output, never throws on a missing/broken table.
+ * No stdin, never throws on a missing/broken table. Its one output: a stderr
+ * line, once per process, when ARCHON_DISABLED_HOOKS switches off a hook marked
+ * "failClosed" (a security gate).
  */
 
 'use strict';
@@ -57,11 +59,23 @@ function profilesFor(id) {
   return list.length ? list : DEFAULT_PROFILES;
 }
 
+// Gates already reported in this process, so a chain asking twice prints once.
+const warnedGates = new Set();
+
 /** Should the hook with this id run, given the environment? */
 function isHookEnabled(hookId, env = process.env) {
   const id = normalizeId(hookId);
   if (!id) return true;
-  if (getDisabledHookIds(env).has(id)) return false;
+  if (getDisabledHookIds(env).has(id)) {
+    // Switching a security gate off must not be silent. One stderr line per
+    // gate per process (= per hook invocation); never on stdout, which some
+    // events parse.
+    if (isFailClosed(id) && !warnedGates.has(id)) {
+      warnedGates.add(id);
+      process.stderr.write(`[archon] security gate "${id}" is disabled by ARCHON_DISABLED_HOOKS — its checks are not running\n`);
+    }
+    return false;
+  }
   return profilesFor(id).includes(getHookProfile(env));
 }
 

@@ -20,6 +20,27 @@ const DISPATCH = path.join(HOOKS, 'dispatch.cjs');
 const RUN_HOOK = path.join(HOOKS, 'lib', 'run-hook.cjs');
 const flags = require('../../archon-os/hooks/lib/hook-flags.cjs');
 
+// Review of PR #86: switching a security gate off was silent.
+describe('disabling a fail-closed gate says so on stderr', () => {
+  const probe = (disabled, ids) => spawnSync(process.execPath, ['-e',
+    `const f = require(${JSON.stringify(path.join(HOOKS, 'lib', 'hook-flags.cjs'))});` +
+    `for (const id of ${JSON.stringify(ids)}) f.isHookEnabled(id);`], {
+    env: { PATH: process.env.PATH, ARCHON_DISABLED_HOOKS: disabled }, encoding: 'utf8',
+  });
+
+  it('prints one line per gate per process, however often it is asked', () => {
+    const r = probe('pre-flight-validate', ['pre-flight-validate', 'pre-flight-validate', 'scout-block']);
+    const lines = r.stderr.split('\n').filter(Boolean);
+    expect(lines).toHaveLength(1);
+    expect(lines[0]).toMatch(/security gate.*pre-flight-validate.*disabled.*ARCHON_DISABLED_HOOKS/i);
+  });
+
+  it('is silent for an ordinary hook and when nothing is disabled', () => {
+    expect(probe('prompt-logger', ['prompt-logger']).stderr).toBe('');
+    expect(probe('', ['pre-flight-validate']).stderr).toBe('');
+  });
+});
+
 describe('profile and disable list', () => {
   it('defaults to standard and ignores values it does not know', () => {
     expect(flags.getHookProfile({})).toBe('standard');
