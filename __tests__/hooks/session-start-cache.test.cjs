@@ -259,3 +259,23 @@ describe('session-start — pruneJsonlByTimestamp', () => {
     expect(() => pruneJsonlByTimestamp(path.join(dir, 'nope.jsonl'), cutoff)).not.toThrow();
   });
 });
+
+// The status-line tip used to print `project:sync-settings`, a command form
+// that does not exist. Every slash command a session-start message tells the
+// user to run must resolve to a commands/<name>.md file.
+describe('session-start — printed commands exist', () => {
+  const PLUGIN = path.join(__dirname, '..', '..', 'archon-os');
+  const src = fs.readFileSync(path.join(PLUGIN, 'hooks', 'session-start.cjs'), 'utf8');
+
+  it('never prints the colon form project:sync-settings', () => {
+    expect(src).not.toMatch(/project:sync-settings/);
+  });
+
+  it('every "/<command>" after "Run" names a real command file', () => {
+    const named = [...src.matchAll(/Run:? `?\/([a-z][a-z-]*)/g)].map(m => m[1]);
+    expect(named.length).toBeGreaterThan(0);
+    for (const cmd of named) {
+      expect(fs.existsSync(path.join(PLUGIN, 'commands', `${cmd}.md`))).toBe(true);
+    }
+  });
+});

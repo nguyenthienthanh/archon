@@ -474,7 +474,7 @@ async function main() {
           hasStatusLine = !!settings.statusLine;
         }
         if (!hasStatusLine) {
-          console.log('💡 Tip: Enable Archon OS status line for always-visible agent/phase info (0 tokens). Run: project:sync-settings');
+          console.log('💡 Tip: Enable Archon OS status line for always-visible agent/phase info (0 tokens). Run: /archon statusline install');
         }
         // Mark hint as shown
         const hintDir = path.dirname(statusHintFile);
