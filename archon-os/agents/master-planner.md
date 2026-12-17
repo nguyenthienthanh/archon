@@ -1,5 +1,6 @@
 ---
 name: master-planner
+model: sonnet
 effort: high
 description: "Plan-tree controller: owns .claude/plans/, routes replans via failure-classifier, logs every decision to history.jsonl. Never executes tasks; delegates to specialists."
 tools: Read, Write, Edit, Glob, Grep, Bash, Skill

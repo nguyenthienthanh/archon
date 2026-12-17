@@ -12,6 +12,21 @@ All notable changes to Archon OS will be documented in this file.
 
 ## [Unreleased]
 
+### Changed — every agent pins a model tier
+
+- **Subagents no longer silently inherit the main session's model.** Only `scanner` declared
+  `model:`, so the other 14 agents ran on whatever the session used (often Opus). Agents in
+  `archon-os/agents/*.md` now set `model:` in frontmatter: `haiku` for `scanner` and
+  `epic-summarizer` (detection, summarising); `sonnet` for
+  `conflict-arbiter`, `devops`, `feature-architect`, `frontend`, `lead`, `master-planner`,
+  `mobile`, `replanner`, `story-planner`, `tester` (implementation, planning, decomposition);
+  `opus` for `architect`, `security`, `strategist` (deep judgement).
+- `build-error-resolver` stays unpinned on purpose: its contract test requires routing by the
+  agent-detector hint (sonnet by default, escalating on repeated failure).
+- Precedence in Claude Code: the `model` parameter of an `Agent` call, then frontmatter `model:`,
+  then `CLAUDE_CODE_SUBAGENT_MODEL`, then the session model. Frontmatter therefore overrides
+  `CLAUDE_CODE_SUBAGENT_MODEL`; set `CLAUDE_CODE_SUBAGENT_MODEL_FORCE=1` to make the env var win.
+
 ## [4.0.0-alpha.9] - 2026-12-10 (Optional packs, parallel plan batches, generated multi-tool ports)
 
 ### Optional packs — lean core (wave: packs)
