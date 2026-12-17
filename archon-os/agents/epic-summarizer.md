@@ -1,5 +1,6 @@
 ---
 name: epic-summarizer
+model: haiku
 effort: medium
 description: "Distills a finished T2 Feature into permanent_memory.md: decisions, gotchas, anti-patterns, conflicts. Writes only to .claude/memory/."
 tools: Read, Write, Glob, Grep, Bash, Skill

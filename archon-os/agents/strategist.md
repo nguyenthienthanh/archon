@@ -1,5 +1,6 @@
 ---
 name: strategist
+model: opus
 effort: high
 description: "Business strategy, MVP scoping, ROI evaluation. Use in Phase 1 Deep tasks to challenge requirements and evaluate business case. READ-ONLY — analysis only."
 tools: Read, Grep, Glob, Skill

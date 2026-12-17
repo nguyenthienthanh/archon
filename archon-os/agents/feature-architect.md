@@ -1,5 +1,6 @@
 ---
 name: feature-architect
+model: sonnet
 effort: medium
 description: "T2 (Feature) decomposition specialist for hierarchical planning. Splits a Feature into 2-6 Stories with clear boundaries, feasible acceptance criteria, and DAG-ready dependencies. Read-only on code; writes only to .claude/plans/features/<id>/ tree."
 tools: Read, Glob, Grep, Bash, Skill

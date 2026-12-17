@@ -1,5 +1,6 @@
 ---
 name: tester
+model: sonnet
 effort: medium
 description: "Test strategy, automation, TDD enforcement, coverage analysis. Use for writing tests, improving coverage, or enforcing RED → GREEN → REFACTOR."
 tools: Read, Grep, Glob, Edit, Write, Bash, Skill

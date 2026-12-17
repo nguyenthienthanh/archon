@@ -1,5 +1,6 @@
 ---
 name: architect
+model: opus
 effort: high
 description: "System design, database schema, API endpoints, backend architecture. Use for architectural decisions, schema modeling, and complex backend implementations."
 tools: Read, Grep, Glob, Edit, Write, Bash, Skill
