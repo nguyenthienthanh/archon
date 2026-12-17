@@ -1,5 +1,5 @@
 ---
-last_aligned_with: v4.0.0-alpha.9
+last_aligned_with: v4.0.0-alpha.10
 status: reference
 audience: contributor
 ---
@@ -11,6 +11,8 @@ All notable changes to Archon OS will be documented in this file.
 ---
 
 ## [Unreleased]
+
+## [4.0.0-alpha.10] - 2026-12-17 (Agents pin a model tier)
 
 ### Changed — every agent pins a model tier
 
